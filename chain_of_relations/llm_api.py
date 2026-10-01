@@ -51,7 +51,7 @@ class LLMAPI(object):
             )
 
     def generate(self, user_prompt, temperature=0.01, max_tokens=256, system_prompt=None,
-                 operation_label=None):
+                 operation_label=None, stop=None):
         """
         统一使用OpenAI标准接口进行调用
         支持所有兼容OpenAI API的服务商：OpenAI、Pumpkin、SiliconFlow、DeepSeek等
@@ -63,6 +63,11 @@ class LLMAPI(object):
         untouched). It is never inferred from the prompt text. Paradigms that
         have not been migrated yet declare nothing and keep the legacy
         llm:generate label.
+
+        stop is an optional list of stop strings. It is added to the request
+        only when given: with the default None the request carries no `stop`
+        field at all, so every caller that does not ask for it sends exactly
+        the request it sent before this argument existed.
         """
         logging.info(f"Requesting model: {self.model_name}")
 
@@ -89,6 +94,8 @@ class LLMAPI(object):
         }
         if str(self.model_name).startswith("gpt-5"):
             request_kwargs["reasoning_effort"] = os.getenv("OPENAI_REASONING_EFFORT", "low")
+        if stop is not None:
+            request_kwargs["stop"] = list(stop)
 
         usage = {
             "input_tokens": 0,

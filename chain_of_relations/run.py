@@ -169,7 +169,8 @@ def count_done(output_jsonl_file: str) -> int:
 PARAM_SCHEMA = 2
 #: Arguments that select questions or presentation, not agent behaviour: a
 #: resume may legitimately change them (e.g. extend --run_size).
-NON_BEHAVIOURAL_ARGS = ("run_size", "question_id", "output_dir", "log_level", "save_detail")
+NON_BEHAVIOURAL_ARGS = ("run_size", "question_id", "question_ids_file", "output_dir", "log_level",
+                        "save_detail")
 
 
 class ParamConflictError(RuntimeError):
@@ -311,6 +312,9 @@ def build_step_history(prompt_history: List[Dict[str, Any]], sparql_history: Lis
 		if "rank_cache" in item:
 			step["trace_id"] = item.get("trace_id")
 			step["rank_cache"] = item["rank_cache"]
+		# pog-rank-score-stop audit only, likewise absent for every other method.
+		if "rank_score_stop" in item:
+			step["rank_score_stop"] = item["rank_score_stop"]
 		merged.append(
 			{
 				"trace_id": item.get("trace_id"),
@@ -337,13 +341,20 @@ def build_parser() -> argparse.ArgumentParser:
 		"--method",
 		type=str,
 		default="tog",
-		choices=["tog", "pog", "pog-rank-cache", "cor", "cor-rank-compact", "cot_prompt", "io_prompt"],
+		choices=["tog", "pog", "pog-rank-cache", "pog-rank-score-stop", "pog-depth-fallback",
+		         "cor", "cor-rank-compact", "cot_prompt", "io_prompt"],
 		help="reasoning method",
 	)
 	parser.add_argument("--dataset", type=str, default="webqsp", choices=["cwq", "webqsp", "qald10_en"])
 	parser.add_argument("--kb", type=str, default="freebase", help="knowledge graph backend, e.g. freebase")
 	parser.add_argument("--run_size", type=int, default=-1, help="number of questions to process (-1 for all)")
 	parser.add_argument("--question_id", type=str, default="", help="run only the specified question id")
+	parser.add_argument(
+		"--question_ids_file",
+		type=str,
+		default="",
+		help="run only the question ids listed in this file (one per line), in dataset order",
+	)
 	parser.add_argument("--relation_width", type=int, default=3, help="Final kept relations after relation_prune")
 	parser.add_argument("--entity_width", type=int, default=3, help="Final kept entities after entity_prune")
 	parser.add_argument(
@@ -401,6 +412,21 @@ def load_agent_class(method: str):
 		from chain_of_relations.methods.pog_rank_cache.agent import PoGRankCacheAgent
 
 		return PoGRankCacheAgent
+
+	if method == "pog-rank-score-stop":
+		# C2 mechanism validation: baseline PoG whose relation_rank generation
+		# stops before the unused relevance_score field
+		# (methods/pog_rank_score_stop/agent.py).
+		from chain_of_relations.methods.pog_rank_score_stop.agent import PoGRankScoreStopAgent
+
+		return PoGRankScoreStopAgent
+
+	if method == "pog-depth-fallback":
+		# Not a KGQA method: only PoG's depth-exhausted closed-book call, for
+		# the depth-budget analysis (methods/pog_depth_fallback/agent.py).
+		from chain_of_relations.methods.pog_depth_fallback.agent import PoGDepthFallbackAgent
+
+		return PoGDepthFallbackAgent
 
 	if method == "cor":
 		from chain_of_relations.methods.cor.agent import CoRAgent
@@ -468,6 +494,15 @@ def main() -> None:
 			raise ValueError(f"question_id not found in dataset: {args.question_id}")
 		logging.info(f"Filtered dataset by question_id={args.question_id}, size={len(datas)}")
 
+	if args.question_ids_file:
+		with open(Path(args.question_ids_file).expanduser(), encoding="utf-8") as f:
+			wanted = {line.strip() for line in f if line.strip()}
+		datas = [item for item in datas if str(item.get(indicator["question_id"])) in wanted]
+		found = {str(item.get(indicator["question_id"])) for item in datas}
+		if found != wanted:
+			raise ValueError(f"question ids not found in dataset: {sorted(wanted - found)[:5]}")
+		logging.info(f"Filtered dataset by question_ids_file={args.question_ids_file}, size={len(datas)}")
+
 	AgentClass = load_agent_class(args.method)
 	kg_backend = get_backend(args.kb)
 	relation_width = int(args.relation_width)
@@ -488,7 +523,7 @@ def main() -> None:
 				max_token=args.max_token,
 				backend=kg_backend,
 			)
-		elif args.method in ("pog", "pog-rank-cache"):
+		elif args.method in ("pog", "pog-rank-cache", "pog-rank-score-stop", "pog-depth-fallback"):
 			agent = AgentClass(
 				model_name=model_name,
 				relation_width=relation_width,
