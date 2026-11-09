@@ -12,7 +12,10 @@ energy measurement of agentic KGQA**.
 > remain `measurement_complete == false`. They are reported as **GPU-only
 > measurements** ([MEASUREMENT_SPEC.md](MEASUREMENT_SPEC.md) §12, "Full-system and
 > GPU-only measurements"). The paper makes no CPU, DRAM, full-system or emissions
-> claims.
+> claims. The runs also do not meet all of §12's publishable-run metadata
+> requirements. For example, the baselines did not record their serving
+> configuration, and no run recorded its driver, CUDA or vLLM version
+> ([docs/REPRODUCE.md](docs/REPRODUCE.md) §1).
 >
 > **What is in this repository and what is not:**
 >
@@ -531,7 +534,8 @@ Expect `CoR 48.60 / 57.72`, `ToG 35.39 / 48.93`, `PoG 32.55 / 40.09`
   diagnostic only and never added; `psys` and `uncore` are excluded.
 - **Incomplete measurements.** A run is complete only when every boundary domain
   was readable. Attributed events carry `available_energy_domains` and
-  `measurement_complete`; an incomplete run is not a citable measurement.
+  `measurement_complete`; an incomplete run is not a full-system measurement.
+  At most, it is a GPU-only measurement (MEASUREMENT_SPEC.md §12).
 - **Development hosts.** The WSL2 development machine exposes no RAPL, so its
   runs are GPU-only and `measured_energy_j` is `null`. The paper's runs were made
   on this host and are GPU-only measurements

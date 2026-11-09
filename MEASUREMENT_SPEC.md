@@ -616,12 +616,14 @@ host `The-First|NVIDIA GeForce RTX 4090`, which exposes no RAPL. They **do not
 satisfy the full-system measurement protocol**: their artifacts record
 `measurement_complete == false` and `measured_energy_j == null`, and that is
 unchanged. They are reported as GPU-only measurements under this subsection,
-and the paper makes no CPU, DRAM, full-system or emissions claims. They also do
-not meet every item of the serving-stack TODO and the publishable-run metadata
-list below: for example, the vLLM and driver versions were not recorded per
-run, and the six baselines did not record their serving configuration.
-[docs/REPRODUCE.md](docs/REPRODUCE.md) §1–2 records exactly what is and is not
-available for each run.
+and the paper makes no CPU, DRAM, full-system or emissions claims. They **do
+not meet all of the serving-stack TODO items or the publishable-run metadata
+requirements** below. The six baselines did not record their serving
+configuration. Whether the FlashInfer version-check bypass was set was not
+recorded for any run. The driver, CUDA and vLLM versions were not recorded per
+run. Those requirements are not waived for these runs.
+[docs/REPRODUCE.md](docs/REPRODUCE.md) §1 ("Unmet MEASUREMENT_SPEC §12
+requirements") lists each unmet item per run group.
 
 ### Reproducibility metadata
 

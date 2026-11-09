@@ -54,7 +54,7 @@ the paper (root ordered selection agreement 67.5% / 67.6%) is the PoG-Rank-Cache
 comparison at the root ranking call, where the cache cannot hit (`variant_deltas.csv`,
 column `root_same_ordered_reference_pct`).
 
-### Configuration (identical across all 12 runs, from each `param.json`)
+### Configuration (agent arguments identical across all 12 runs, from each `param.json`)
 
 `--kb freebase --run_size -1 --relation_width 3 --entity_width 3
 --temperature_exploration 0.01 --temperature_reasoning 0.01 --max_token 512
@@ -64,10 +64,11 @@ column `root_same_ordered_reference_pct`).
 `pog-rank-score-stop`.
 
 Model: `google/gemma-3-4b-it`, revision `093f9f388b31de276ce2de164bdc2081324b9767`
-(recorded in every run's events). Served by vLLM with `--dtype bfloat16
---max-model-len 32768 --max-num-seqs 1 --gpu-memory-utilization 0.90` (recorded in the
-intervention runs' `run_provenance.json`, `serving.command_line`). Hardware: AMD Ryzen 7
-7800X3D, NVIDIA RTX 4090, WSL2.
+(recorded in every run's events). The six intervention runs were served by vLLM with
+`--dtype bfloat16 --max-model-len 32768 --max-num-seqs 1 --gpu-memory-utilization 0.90`
+(recorded in their `run_provenance.json`, `serving.command_line`). The six baselines'
+serving configuration was **not recorded**. Hardware: AMD Ryzen 7 7800X3D, NVIDIA
+RTX 4090, WSL2.
 
 ### How the runs were launched
 
@@ -79,6 +80,34 @@ intervention runs' `run_provenance.json`, `serving.command_line`). Hardware: AMD
   run context in `run.log` were recorded. The exact launch command was **not recorded**.
 
 Section 5.2 gives reconstructed equivalent commands for all 12 runs.
+
+### Unmet MEASUREMENT_SPEC §12 requirements
+
+The 12 runs are historical GPU-only runs. **They do not meet all of the
+publishable-run metadata requirements of `MEASUREMENT_SPEC.md` §12**, and they do not
+satisfy the full-system measurement protocol. The requirements are unchanged; this
+section only records which of them these runs fail.
+
+| Requirement (§12) | Baselines (6) | Interventions (6) |
+|---|---|---|
+| Model serving configuration recorded | **Not recorded** | Recorded (`serving.command_line`, `serving.config`) |
+| FlashInfer version-check bypass removed, and the resolution recorded | **Unknown**: whether `FLASHINFER_DISABLE_VERSION_CHECK=1` was set was not recorded | **Unknown**: not recorded |
+| `--gpu-memory-utilization` re-derived for the host, and the resolution recorded | **Not recorded** | Recorded as `0.90`; how the value was chosen was not recorded |
+| Software versions (driver, CUDA, Python, torch/vLLM, SPARQL endpoint build) recorded with the artifacts | **Not recorded** per run | **Not recorded** per run |
+| `validate_hardware.py` report retained before the run | The only retained report (`measurement/hardware_report.json`, driver 591.86) is dated 2026-09-14: **after** the three WebQSP baselines (2026-09-05), before the three CWQ baselines (2026-09-17 to 09-19) | Retained report predates these runs (2026-09-29 to 10-02) |
+
+Other recorded items: `model_revision` and `git_commit` are in every run's events, and
+the decoding configuration is in every `param.json` (no seed is set). The NVIDIA driver,
+host Python version and Virtuoso server build are known only from the 2026-09-14
+hardware report and later observation (Section 2), not from the run artifacts. CUDA and
+torch versions were not recorded anywhere.
+
+Under §12, runs missing serving configuration are "validation runs, not citable
+measurements"; the six baselines are missing it. The intervention runs'
+`run_provenance.json` records `"citable": true`. That flag is set by
+`measurement/measure_run.py`'s full-mode preflight checks (clean tree, `MODEL_REVISION`
+set and matching the server, idle GPU, listed under `policy.full_mode_requires`). It
+does not evaluate §12, and it does not mean the run meets §12.
 
 ---
 

@@ -271,8 +271,10 @@ runs in `measurement/runs/`; override with `--run NAME=DIR` and
    ~/.bashrc. Verify via the logged init line, not memory.
 5. **Files written by todo generators need trailing newlines**, or use
    `while read Q || [ -n "$Q" ]`.
-6. **Env fingerprints into every results dir:** vllm version, model revision, engine
-   flags, virtuoso triple count, git commit of the fork, `param.json`.
+6. **Record the environment fingerprint in every results dir:** vllm version, model
+   revision, engine flags, virtuoso triple count, git commit of the fork, `param.json`.
+   This is the requirement; the paper's runs recorded only part of it (see the
+   checklist below).
 7. **Watch strings:** "maximum context length", "Retrying request",
    "Connection error", "status": "timeout".
 
@@ -284,12 +286,12 @@ runs in `measurement/runs/`; override with `--run NAME=DIR` and
 three result tiers. The tag is the only thing distinguishing them, so read it
 before quoting any number:
 
-| Tag pattern | Tier | Citable as a study finding? |
+| Tag pattern | Tier | Used for study findings? |
 |---|---|---|
 | `cor_{webqsp,cwq}_qwen7b`, `cot_*`, `io_*` | Rehearsal — Qwen2.5-7B engineering shakedown, pre-schema-v1 (legacy `category`/`label` keys), captured without RAPL | No |
 | `gemma4b_val_*`, `gemma4b_v2_*`, `gemma4b_v3_*`, `gemma4b_v4_*` | Profiler / integration validation — real `google/gemma-3-4b-it` inference on the WSL2 development host, `run_size 3`, `measurement_complete == false` | No |
-| `{pog,tog,cor}_webqsp_gemma4b_0905_0856`, `gemma4b_full_{pog_cwq_0919_1646,tog_cwq_0918_2049,cor_cwq_0917_0031}` | **Paper baselines.** Full-dataset paradigm comparison on the WSL2 host: real inference, GPU-only, `measurement_complete == false` | Yes, **as GPU energy only**, the paper's stated boundary (see [REPRODUCE.md](REPRODUCE.md)) |
-| `full_{pog-rank-cache,cor-rank-compact,pog-rank-score-stop}_{webqsp,cwq}` | **Paper interventions.** Same host and boundary | Yes, **as GPU energy only** |
+| `{pog,tog,cor}_webqsp_gemma4b_0905_0856`, `gemma4b_full_{pog_cwq_0919_1646,tog_cwq_0918_2049,cor_cwq_0917_0031}` | **Paper baselines.** Full-dataset paradigm comparison on the WSL2 host: real inference, GPU-only, `measurement_complete == false` | Reported in the paper **as GPU energy only**. Not a full-system measurement, and does not meet all §12 publishable-run requirements; serving configuration was not recorded ([REPRODUCE.md](REPRODUCE.md) §1, "Unmet MEASUREMENT_SPEC §12 requirements") |
+| `full_{pog-rank-cache,cor-rank-compact,pog-rank-score-stop}_{webqsp,cwq}` | **Paper interventions.** Same host and boundary | Reported in the paper **as GPU energy only**. Not a full-system measurement, and does not meet all §12 publishable-run requirements (same section) |
 | other `*_gemma4b_*`, `cwqdry_*`, `full_pog-depth-fallback_*`, `smoke200_*`, `aborted_*` | Partial, dry-run, aborted or exploratory runs not used by the paper | No |
 | `smoke_*` | Throwaway one-question shakedowns | No |
 | (not produced) | Full-system (complete-boundary: GPU + CPU package + DRAM) measurements on a host that passes the capability probe | Yes, once produced |
@@ -351,8 +353,14 @@ instrument measures what it claims to measure on this host.
 
 ## Reproducibility / research integrity checklist
 
-- **Pinned versions.** vLLM, model revision, driver, CUDA, engine flags and the
-  Virtuoso triple count are fingerprinted into every results directory.
+- **Pinned versions.** The protocol requires vLLM, model revision, driver, CUDA,
+  engine flags and the Virtuoso triple count to be recorded with every run
+  (MEASUREMENT_SPEC.md §12). Nothing records all of them automatically. The paper's
+  runs record the model revision and git commit in their events, and the
+  intervention runs also record the vLLM command line (`run_provenance.json`). No
+  paper run records the vLLM, driver or CUDA version, the Virtuoso triple count or the
+  endpoint build, and the six baselines record no serving configuration
+  ([REPRODUCE.md](REPRODUCE.md) §1, "Unmet MEASUREMENT_SPEC §12 requirements").
 - **Provenance on every event.** `run_id`, `dataset`, `paradigm`, `model_name`,
   `model_revision`, `git_commit`, `hardware_id`. A run missing `model_revision`
   or serving configuration is a **validation run, not a citable measurement**.
