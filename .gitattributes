@@ -4,5 +4,7 @@
 # do not apply whitespace checks to them.
 results/** -text -whitespace
 
-# README.md has used CRLF line endings throughout its history.
+# README.md and MEASUREMENT_SPEC.md have used CRLF line endings throughout their
+# history.
 README.md whitespace=cr-at-eol
+MEASUREMENT_SPEC.md whitespace=cr-at-eol

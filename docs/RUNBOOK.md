@@ -26,9 +26,12 @@ repository makes `full`-mode runs abort as a dirty tree.
 
 Read the **MEASUREMENT BOUNDARY** block. All three additive domains
 (`gpu`, `cpu_package`, `dram`) must be `SUPPORTED` and
-`measurement_complete possible on this host` must be `True`. If not, this host
-produces validation runs only — record the report and proceed knowing
-`measured_energy_j` will be `null`.
+`measurement_complete possible on this host` must be `True` for full-system
+measurements. If not, this host cannot produce full-system measurements: its
+runs are validation runs unless they meet the GPU-only measurement conditions in
+[`MEASUREMENT_SPEC.md`](../MEASUREMENT_SPEC.md) §12 ("Full-system and GPU-only
+measurements"). Record the report and proceed knowing `measured_energy_j` will be
+`null`.
 
 Then characterize the instrument on this host:
 
@@ -137,7 +140,8 @@ provenance artifacts: `events.jsonl`, `power.csv`, `events_attributed.jsonl`,
 gate** defined in [`MEASUREMENT_SPEC.md`](../MEASUREMENT_SPEC.md) §12 —
 readable NVML GPU, CPU-package and DRAM energy, with
 `measurement_complete_possible == true`. A run on a host that fails that gate is
-a validation run whatever else it produces.
+never a full-system measurement. It is a validation run unless it meets the
+GPU-only measurement conditions in the same section.
 
 ### Producing measurement artifacts
 
@@ -288,7 +292,7 @@ before quoting any number:
 | `full_{pog-rank-cache,cor-rank-compact,pog-rank-score-stop}_{webqsp,cwq}` | **Paper interventions.** Same host and boundary | Yes, **as GPU energy only** |
 | other `*_gemma4b_*`, `cwqdry_*`, `full_pog-depth-fallback_*`, `smoke200_*`, `aborted_*` | Partial, dry-run, aborted or exploratory runs not used by the paper | No |
 | `smoke_*` | Throwaway one-question shakedowns | No |
-| (not produced) | Complete-boundary measurements (GPU + CPU package + DRAM) on a host that passes the capability probe | Yes, once produced |
+| (not produced) | Full-system (complete-boundary: GPU + CPU package + DRAM) measurements on a host that passes the capability probe | Yes, once produced |
 
 `measurement/runs/` and the raw parts of `results/` (`results/<method>/...`) are
 git-ignored, so a fresh clone contains no runs and no predictions. The paper's 12
@@ -298,8 +302,10 @@ tracked. Analysis commands that name a run directory assume you have it locally.
 
 Anything whose `hardware_id` names the development host has an incomplete
 measurement boundary by construction: CPU-package and DRAM are unavailable there,
-so `measured_energy_j` is `null`. Only GPU energy from such runs may be reported,
-and it must be labelled as GPU-only; that is how the paper reports its runs.
+so `measured_energy_j` is `null`. Such runs can at most be GPU-only measurements
+([MEASUREMENT_SPEC.md](../MEASUREMENT_SPEC.md) §12): their GPU energy may be
+reported, labelled as GPU-only, and nothing else. That is how the paper reports
+its runs.
 
 ---
 
@@ -355,8 +361,8 @@ instrument measures what it claims to measure on this host.
 - **No `package` + `core` double counting.** `core` is diagnostic only.
 - **Validation runs vs citable runs.** A host must pass `validate_hardware.py`
   with `measurement_complete_possible == true` before its runs count as
-  complete-boundary measurements. Runs from a GPU-only host, such as the paper's,
-  may report GPU energy only, labelled as such.
+  full-system measurements. Runs from a GPU-only host, such as the paper's, can
+  at most be GPU-only measurements (MEASUREMENT_SPEC.md §12).
 - **Common-question comparisons.** Cross-paradigm claims are paired by
   `question_id`, never compared across differing question distributions.
 - **Report limitations over unsupported precision.** Operations below a

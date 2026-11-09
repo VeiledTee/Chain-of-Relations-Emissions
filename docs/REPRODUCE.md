@@ -15,7 +15,10 @@ Two levels of reproduction are possible:
    reconstructed launch commands for all 12 runs, and how to analyse new runs.
 
 All energy is NVML GPU counter energy. CPU package and DRAM energy were not measured
-(WSL2 exposes no RAPL).
+(WSL2 exposes no RAPL). The runs therefore do not satisfy the full-system measurement
+protocol (`measurement_complete == false`). They are **GPU-only measurements** as
+defined in `MEASUREMENT_SPEC.md` §12 ("Full-system and GPU-only measurements"), and
+support no CPU, DRAM, full-system or emissions claims.
 
 ---
 

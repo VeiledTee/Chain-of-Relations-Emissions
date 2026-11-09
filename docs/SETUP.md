@@ -8,7 +8,9 @@ This document builds a **working** host. It does not make a host **eligible for
 citable measurements** — that gate is the hardware capability probe, covered
 in [RUNBOOK.md](RUNBOOK.md) and specified in
 [../MEASUREMENT_SPEC.md](../MEASUREMENT_SPEC.md) §12. A host that fails
-the probe can still run everything below; its runs are validation runs.
+the probe can still run everything below. Its runs are never full-system
+measurements; they are validation runs unless they meet the GPU-only measurement
+conditions in that section.
 
 Related: [../README.md](../README.md) (overview) ·
 [RUNBOOK.md](RUNBOOK.md) (running experiments) ·

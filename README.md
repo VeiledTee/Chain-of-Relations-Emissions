@@ -8,9 +8,11 @@ energy measurement of agentic KGQA**.
 > CWQ with `google/gemma-3-4b-it`, plus three relation-ranking interventions
 > (Score-Stop, Rank-Compact, Rank-Cache). They ran on a WSL2 host, so the reported
 > energy is **GPU energy only** (NVML). CPU package and DRAM counters were
-> unavailable, so under this repository's full-boundary definition the runs are
-> `measurement_complete == false`. The paper states GPU energy as its measurement
-> boundary and makes no CPU, DRAM or full-system energy claims.
+> unavailable, so the runs do not satisfy the full-system measurement protocol and
+> remain `measurement_complete == false`. They are reported as **GPU-only
+> measurements** ([MEASUREMENT_SPEC.md](MEASUREMENT_SPEC.md) §12, "Full-system and
+> GPU-only measurements"). The paper makes no CPU, DRAM, full-system or emissions
+> claims.
 >
 > **What is in this repository and what is not:**
 >
@@ -120,12 +122,12 @@ for GPU energy. Without it GPU energy is reported unavailable, never estimated.
 (`/sys/class/powercap/...`) for `cpu_package_energy_j` and `dram_energy_j`.
 
 > **Development hosts usually produce GPU-only measurements.** WSL2 exposes no
-> RAPL, so `measured_energy_j` is `null` there and the run is a *validation run*,
-> not a citable measurement. A complete measurement requires every boundary
-> domain to be readable — check with the hardware probe below, and see
-> [MEASUREMENT_SPEC.md](MEASUREMENT_SPEC.md) §12. The paper's runs are GPU-only in
-> this sense. The paper reports their GPU energy, and only that, as its stated
-> measurement boundary.
+> RAPL, so `measured_energy_j` is `null` there and the run is not a full-system
+> measurement. A full-system (complete-boundary) measurement requires every
+> boundary domain to be readable; check with the hardware probe below. Such a run
+> is a *validation run* unless it meets the conditions for a **GPU-only
+> measurement** in [MEASUREMENT_SPEC.md](MEASUREMENT_SPEC.md) §12. The paper's
+> runs are GPU-only measurements: the paper reports their GPU energy only.
 
 ---
 
@@ -157,9 +159,10 @@ repository makes `full`-mode runs abort as a dirty tree.
 
 Read the **MEASUREMENT BOUNDARY** block in that output. All three additive
 domains must be `SUPPORTED` and `measurement_complete possible on this host`
-must be `True` before a complete-boundary (GPU + CPU package + DRAM) measurement
-can be cited. On a host where only GPU energy is `SUPPORTED`, as on the paper's
-WSL2 host, only GPU energy can be reported, labelled as GPU-only.
+must be `True` before a full-system (complete-boundary: GPU + CPU package + DRAM)
+measurement can be cited. On a host where only GPU energy is `SUPPORTED`, as on
+the paper's WSL2 host, runs can at most be GPU-only measurements under the
+conditions in [MEASUREMENT_SPEC.md](MEASUREMENT_SPEC.md) §12.
 
 ---
 
@@ -531,8 +534,9 @@ Expect `CoR 48.60 / 57.72`, `ToG 35.39 / 48.93`, `PoG 32.55 / 40.09`
   `measurement_complete`; an incomplete run is not a citable measurement.
 - **Development hosts.** The WSL2 development machine exposes no RAPL, so its
   runs are GPU-only and `measured_energy_j` is `null`. The paper's runs were made
-  on this host. Their reported energy is GPU energy, the paper's stated boundary,
-  and none of the paper's claims concern CPU, DRAM or full-system energy.
+  on this host and are GPU-only measurements
+  ([MEASUREMENT_SPEC.md](MEASUREMENT_SPEC.md) §12). None of the paper's claims
+  concern CPU, DRAM, full-system energy or emissions.
 - **Missing is not zero.** An unreadable domain stays `null` and any total
   containing it is `null` too. Nothing is estimated to fill a gap, and the
   visualizer refuses an unmeasured domain rather than drawing zeros.

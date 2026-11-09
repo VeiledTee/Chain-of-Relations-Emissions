@@ -569,6 +569,60 @@ providing the counters. The instrument discovers whatever energy domains the
 host exposes, classifies them by their reported domain names, and reports
 capability accordingly.
 
+### Full-system and GPU-only measurements
+
+The requirements above define a **full-system measurement**, also called a
+*complete-boundary* measurement: GPU + CPU package + DRAM, with
+`measurement_complete == true` and a non-null `measured_energy_j`. They are
+unchanged by this subsection. Only a run on a host that meets them may be
+reported as full-system energy or converted to CO2e (§13). The sentence above
+("its runs are validation runs, not measurements") continues to govern
+full-system measurement.
+
+A run on a host that fails those requirements is **not** a full-system
+measurement. It may still be reported as a **GPU-only measurement**, a narrower
+category, when all of the following hold:
+
+1. the NVML cumulative GPU energy counter is `SUPPORTED` and observed to advance
+   in that host's `validate_hardware.py` report, and the report is retained;
+2. GPU energy is taken by differencing that counter (§9, "Like-for-like
+   instruments"), never from integrated sampled power;
+3. the run's artifacts are left as recorded: `measurement_complete` stays
+   `false`, `measured_energy_j` stays `null`, and unavailable domains stay `null`
+   rather than zero (§8). A GPU-only measurement does not change these fields.
+   Wherever its numbers are reported, they are labelled as GPU energy only;
+4. its limitations are documented alongside the results, at least:
+   - CPU-side work, including knowledge-graph query execution, is outside the
+     boundary. A graph-call span measures GPU energy consumed while the agent
+     waits, not the energy of executing the query;
+   - the GPU counter resolution floor (§10);
+   - the **NVML counter-read limitation**: frequent reads of the cumulative
+     counter under-read it relative to integrated power. In the paper's runs the
+     counter ÷ integrated-power ratio is 0.853–0.876 (`nvml.counter_over_integrated`
+     in `results/analysis/c2_paper/run_summary.json`), against 1.015 for an
+     undisturbed two-read window on the same host and driver
+     (`measurement/hardware_report.json`). Relative comparisons are therefore
+     primary, and absolute Wh are interpreted with caution
+     ([docs/REPRODUCE.md](docs/REPRODUCE.md), "NVML counter-read caveat").
+
+A GPU-only measurement supports claims about GPU energy only. It **must not**
+be used for CPU-package, DRAM, full-system or measured-total energy claims, or
+for emissions (CO2e) claims, and must not be described as a full-system
+measurement. Runs that meet neither definition remain validation runs.
+
+**The paper's runs.** The 12 runs reported in the paper
+([docs/REPRODUCE.md](docs/REPRODUCE.md) §1) were made on the WSL2 development
+host `The-First|NVIDIA GeForce RTX 4090`, which exposes no RAPL. They **do not
+satisfy the full-system measurement protocol**: their artifacts record
+`measurement_complete == false` and `measured_energy_j == null`, and that is
+unchanged. They are reported as GPU-only measurements under this subsection,
+and the paper makes no CPU, DRAM, full-system or emissions claims. They also do
+not meet every item of the serving-stack TODO and the publishable-run metadata
+list below: for example, the vLLM and driver versions were not recorded per
+run, and the six baselines did not record their serving configuration.
+[docs/REPRODUCE.md](docs/REPRODUCE.md) §1–2 records exactly what is and is not
+available for each run.
+
 ### Reproducibility metadata
 
 Every event carries run-scoped provenance, configured once per run:
