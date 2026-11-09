@@ -10,15 +10,19 @@ missing-domain policy, trajectory accounting, host capability requirement — is
 operate the harness, not what the measurements mean.
 
 Related: [../README.md](../README.md) · [SETUP.md](SETUP.md) ·
-[ROADMAP.md](ROADMAP.md).
+[REPRODUCE.md](REPRODUCE.md) (reproducing the paper).
 
 ---
 
 ## Measurement capability check (before any citable run)
 
 ```bash
-python measurement/validate_hardware.py --json measurement/hardware_report.json
+python measurement/validate_hardware.py --json ~/hardware_report.json
 ```
+
+Write the report outside the repository: `measurement/hardware_report.json` is the
+committed report of the paper's measurement host, and an untracked file in the
+repository makes `full`-mode runs abort as a dirty tree.
 
 Read the **MEASUREMENT BOUNDARY** block. All three additive domains
 (`gpu`, `cpu_package`, `dram`) must be `SUPPORTED` and
@@ -108,9 +112,8 @@ says so. See `chain_of_relations/eval/webqsp_canonical.py`.
 The corresponding rehearsal energy artifacts are in
 `measurement/runs/cor_{webqsp,cwq}_qwen7b/`. They predate schema v1 (events
 carry the legacy `category`/`label` keys) and were captured on a host without
-RAPL, so their CPU and DRAM figures are absent, not zero. See
-[ROADMAP.md](ROADMAP.md) for what may and may not be concluded from
-them.
+RAPL, so their CPU and DRAM figures are absent, not zero. They are engineering
+shakedown artifacts, not study results.
 
 ## Measured runs
 
@@ -281,17 +284,22 @@ before quoting any number:
 |---|---|---|
 | `cor_{webqsp,cwq}_qwen7b`, `cot_*`, `io_*` | Rehearsal — Qwen2.5-7B engineering shakedown, pre-schema-v1 (legacy `category`/`label` keys), captured without RAPL | No |
 | `gemma4b_val_*`, `gemma4b_v2_*`, `gemma4b_v3_*`, `gemma4b_v4_*` | Profiler / integration validation — real `google/gemma-3-4b-it` inference on the WSL2 development host, `run_size 3`, `measurement_complete == false` | No |
-| `{cor,tog,pog}_<dataset>_gemma4b_<MMDD>_<HHMM>` | Full-dataset paradigm comparison on the WSL2 development host — real inference, GPU-only, `measurement_complete == false` | No |
+| `{pog,tog,cor}_webqsp_gemma4b_0905_0856`, `gemma4b_full_{pog_cwq_0919_1646,tog_cwq_0918_2049,cor_cwq_0917_0031}` | **Paper baselines.** Full-dataset paradigm comparison on the WSL2 host: real inference, GPU-only, `measurement_complete == false` | Yes, **as GPU energy only**, the paper's stated boundary (see [REPRODUCE.md](REPRODUCE.md)) |
+| `full_{pog-rank-cache,cor-rank-compact,pog-rank-score-stop}_{webqsp,cwq}` | **Paper interventions.** Same host and boundary | Yes, **as GPU energy only** |
+| other `*_gemma4b_*`, `cwqdry_*`, `full_pog-depth-fallback_*`, `smoke200_*`, `aborted_*` | Partial, dry-run, aborted or exploratory runs not used by the paper | No |
 | `smoke_*` | Throwaway one-question shakedowns | No |
-| (not yet produced) | Final experiments — Gemma 3 matrix on a bare-metal host that passes the capability probe | Yes, once produced |
+| (not produced) | Complete-boundary measurements (GPU + CPU package + DRAM) on a host that passes the capability probe | Yes, once produced |
 
-`measurement/runs/` and `results/` are git-ignored, so a fresh clone contains no
-runs and no predictions: the tags above exist only on the machine that produced
-them. Analysis commands that name a run directory assume you have it locally.
+`measurement/runs/` and the raw parts of `results/` (`results/<method>/...`) are
+git-ignored, so a fresh clone contains no runs and no predictions. The paper's 12
+raw runs are archived externally ([REPRODUCE.md](REPRODUCE.md) §4); its derived
+results under `results/analysis/`, `results/tables/` and `results/figures/` are
+tracked. Analysis commands that name a run directory assume you have it locally.
 
-Anything whose `hardware_id` names the development host is a validation run by
-construction: CPU-package and DRAM are unavailable there, so
-`measured_energy_j` is `null` and the measurement boundary is incomplete.
+Anything whose `hardware_id` names the development host has an incomplete
+measurement boundary by construction: CPU-package and DRAM are unavailable there,
+so `measured_energy_j` is `null`. Only GPU energy from such runs may be reported,
+and it must be labelled as GPU-only; that is how the paper reports its runs.
 
 ---
 
@@ -347,7 +355,8 @@ instrument measures what it claims to measure on this host.
 - **No `package` + `core` double counting.** `core` is diagnostic only.
 - **Validation runs vs citable runs.** A host must pass `validate_hardware.py`
   with `measurement_complete_possible == true` before its runs count as
-  measurements.
+  complete-boundary measurements. Runs from a GPU-only host, such as the paper's,
+  may report GPU energy only, labelled as such.
 - **Common-question comparisons.** Cross-paradigm claims are paired by
   `question_id`, never compared across differing question distributions.
 - **Report limitations over unsupported precision.** Operations below a

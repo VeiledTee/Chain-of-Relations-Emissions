@@ -7,3 +7,13 @@ SPARQLWrapper==2.0.0
 sentence-transformers==2.7.0
 matplotlib==3.9.2
 numpy==2.5.1
+
+# NVIDIA's official NVML binding; provides the `pynvml` module used for GPU energy
+# counters (agent_energy_profiler/hardware/nvml.py). Lower bound as in pyproject.toml.
+# The version installed during the paper's experiments was not recorded.
+nvidia-ml-py>=12.535
+
+# Used by measurement/correctness_coverage_analysis.py. 1.18.0 is the version with
+# which the committed analysis outputs were regenerated and verified byte-identical
+# (2026-11-09); the version used for the original analysis runs was not recorded.
+scipy==1.18.0

@@ -1,0 +1,9 @@
+system,dataset,run,n_questions,trajectory_gpu_wh_total,step_event_mismatches,missing_step_files,rank_calls,strict_repeats,strict_repeat_pct_of_rank_calls,strict_repeat_questions,strict_repeat_gpu_wh,strict_repeat_pct_of_trajectory_energy,loose_repeats,loose_repeat_pct_of_rank_calls,loose_repeat_gpu_wh,loose_repeat_pct_of_trajectory_energy,identical_request_n,identical_request_selection_agreement_pct,identical_request_byte_identical_reply_pct,cache_lookups,cache_hits,cache_hit_rate_pct,avoided_source_call_gpu_wh,avoided_source_call_pct_of_run_plus_avoided,avoided_hits_x_mean_rank_gpu_wh,avoided_hits_x_mean_rank_pct_of_run
+PoG,webqsp,pog_webqsp_gemma4b_0905_0856,1639,443.769,0,0,2229,110,4.93495,51,9.62585,2.16911,154,6.90893,12.7188,2.86609,110,77.2727,47.2727,,,,,,,
+ToG,webqsp,tog_webqsp_gemma4b_0905_0856,1639,1176.1,0,0,4702,267,5.67843,180,24.3937,2.07412,286,6.08252,25.9518,2.2066,267,72.6592,49.4382,,,,,,,
+CoR,webqsp,cor_webqsp_gemma4b_0905_0856,1639,632.083,0,0,3684,0,0,0,0,0,0,0,0,0,0,,,,,,,,,
+PoG,cwq,gemma4b_full_pog_cwq_0919_1646,3520,2160.07,0,0,13006,1094,8.4115,439,101.423,4.69538,1858,14.2857,160.486,7.42966,1094,74.5887,51.4625,,,,,,,
+ToG,cwq,gemma4b_full_tog_cwq_0918_2049,3520,4611.58,0,0,19463,1887,9.69532,986,175.135,3.79771,2003,10.2913,185.51,4.02271,1887,74.9868,49.6555,,,,,,,
+CoR,cwq,gemma4b_full_cor_cwq_0917_0031,3520,2223.88,0,0,12855,0,0,0,0,0,0,0,0,0,0,,,,,,,,,
+PoG-Rank-Cache,webqsp,full_pog-rank-cache_webqsp,1639,462.983,0,0,,,,,,,,,,,,,,2408,85,3.5299,8.25953,1.75271,8.68142,1.8751
+PoG-Rank-Cache,cwq,full_pog-rank-cache_cwq,3520,2063.01,0,0,,,,,,,,,,,,,,13250,1125,8.49057,113.512,5.2153,110.979,5.37948

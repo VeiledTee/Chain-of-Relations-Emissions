@@ -1,0 +1,3 @@
+dataset,n_questions,n_entity_gold,n_empty_gold,n_value_only_gold,n_id_missing_gold,n_mixed_entity_value,pct_all_gold_present,pct_any_gold_present,pct_no_gold_present,n_all_gold_present,n_any_gold_present,n_no_gold_present,pct_all_gold_present_union,pct_any_gold_named
+cwq,3520,3516,0,0,4,0,100.0,100.0,0.0,3516,3516,0,100.0,100.0
+webqsp,1639,1582,11,46,0,1,100.0,100.0,0.0,1582,1582,0,100.0,100.0

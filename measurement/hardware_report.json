@@ -1,0 +1,99 @@
+{
+  "schema": "hardware-report/1",
+  "generated_at": 1789407037.4253373,
+  "host": {
+    "hostname": "The-First",
+    "system": "Linux",
+    "release": "5.15.167.4-microsoft-standard-WSL2",
+    "machine": "x86_64",
+    "python": "3.12.3",
+    "environment": "wsl",
+    "cpu_model": "AMD Ryzen 7 7800X3D 8-Core Processor",
+    "bare_metal": false
+  },
+  "gpu": {
+    "status": "SUPPORTED",
+    "devices": [
+      {
+        "index": 0,
+        "name": "NVIDIA GeForce RTX 4090",
+        "power_w": 76.215,
+        "power_status": "SUPPORTED",
+        "energy_mj_first": 17820136293,
+        "energy_status": "SUPPORTED",
+        "energy_mj_second": 17820213249,
+        "energy_delta_mj": 76956,
+        "energy_advancing": true
+      }
+    ],
+    "detail": "1/1 device(s) expose cumulative energy",
+    "driver_version": "591.86",
+    "cumulative_energy_status": "SUPPORTED",
+    "counter_consistency": {
+      "counter_energy_j": 775.969,
+      "sampled_energy_j": 764.3275412685045,
+      "elapsed_s": 10.006427810003515,
+      "n_samples": 199,
+      "counter_avg_power_w": 77.54705422690972,
+      "sampled_avg_power_w": 76.3836561639309,
+      "ratio": 1.0152309816183975,
+      "relative_difference_pct": 1.5230981618397441,
+      "difference_j": 11.641458731495504,
+      "tolerance_j": 382.1637706342523,
+      "rel_tol": 0.5,
+      "abs_tol_j": 28.0602,
+      "peak_power_w": 80.172,
+      "verdict": "SUPPORTED",
+      "detail": "counter 775.969 J vs integrated power 764.328 J: 1.5% apart, within tolerance 382.164 J",
+      "device": "NVIDIA GeForce RTX 4090",
+      "method": "cumulative counter vs trapezoidal integral of sampled power"
+    }
+  },
+  "gpu_counter_resolution": {
+    "status": "SUPPORTED",
+    "updates_observed": 66,
+    "median_update_interval_s": 0.09996843338012695,
+    "median_update_step_mj": 331,
+    "detail": "events shorter than the update interval quantize to 0 or one whole step and are not measurable by counter differencing"
+  },
+  "rapl_zones": [],
+  "rapl_zone_count": 0,
+  "boundary": {
+    "domains": {
+      "gpu": {
+        "status": "SUPPORTED",
+        "source": "nvml_total_energy_consumption"
+      },
+      "cpu_package": {
+        "status": "UNAVAILABLE",
+        "source": null
+      },
+      "dram": {
+        "status": "UNAVAILABLE",
+        "source": null
+      }
+    },
+    "available_energy_domains": [
+      "gpu"
+    ],
+    "missing_domains": [
+      "cpu_package",
+      "dram"
+    ],
+    "measurement_complete_possible": false,
+    "detail": "measured_energy_j will be null on this host; missing: cpu_package, dram"
+  },
+  "node_telemetry": {
+    "status": "UNAVAILABLE",
+    "sources": [],
+    "detail": "no IPMI/BMC/Redfish/hwmon power source found; no independent whole-node validation possible"
+  },
+  "notes": [
+    "RAPL core and uncore are diagnostic only and are never added to measured_energy_j; core is contained within package.",
+    "psys is excluded because it is a platform domain that contains package.",
+    "A domain reported UNAVAILABLE must remain null downstream, never zero.",
+    "CodeCarbon is not independent validation: it reads NVML and RAPL itself.",
+    "An advancing GPU energy counter is cross-checked against the integral of sampled board power; a counter that disagrees grossly is reported INCONSISTENT and contributes no GPU energy to the boundary.",
+    "Sampled power is a diagnostic plausibility yardstick only. It is never reported as measured energy and never substituted for a counter."
+  ]
+}

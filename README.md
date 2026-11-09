@@ -4,9 +4,29 @@ An **energy-instrumented fork of [Chain-of-Relations (CoR)](#upstream-chain-of-r
 used as a unified experimental harness for **hardware-grounded, operation-level
 energy measurement of agentic KGQA**.
 
-> **Status:** the measurement instrument is built and validated in software and
-> against real small-model inference. **No final experimental results have been
-> produced.** See [docs/ROADMAP.md](docs/ROADMAP.md).
+> **Status:** the paper's experiments are complete: PoG, ToG and CoR on WebQSP and
+> CWQ with `google/gemma-3-4b-it`, plus three relation-ranking interventions
+> (Score-Stop, Rank-Compact, Rank-Cache). They ran on a WSL2 host, so the reported
+> energy is **GPU energy only** (NVML). CPU package and DRAM counters were
+> unavailable, so under this repository's full-boundary definition the runs are
+> `measurement_complete == false`. The paper states GPU energy as its measurement
+> boundary and makes no CPU, DRAM or full-system energy claims.
+>
+> **What is in this repository and what is not:**
+>
+> - **In Git:** the code, the paper's derived results (`results/analysis/c2_paper/`,
+>   `results/tables/{c2_paper,correctness_coverage}/`, and the PDF figures in
+>   `results/figures/{c2_paper,correctness_coverage}/`), the measurement host's
+>   hardware report (`measurement/hardware_report.json`), and a SHA-256 manifest of
+>   the raw data (`docs/archive_manifest.tsv`).
+> - **Not in Git:** the raw experimental data, about 5 GB. That is the per-event
+>   logs, power timelines and per-question trajectories of the 12 runs. It is
+>   awaiting external archiving; see [docs/REPRODUCE.md](docs/REPRODUCE.md) §4.
+>
+> **Reproducing the paper:** see [docs/REPRODUCE.md](docs/REPRODUCE.md). It covers
+> the 12 paper runs and their provenance, regenerating every reported number, table
+> and figure from the raw runs, and reconstructed commands for re-running the
+> experiments.
 
 This README is the reproducibility entry point: clone → environment → services →
 run → evaluate → figures. Measurement *semantics* live in
@@ -60,12 +80,13 @@ the hardware did not report stays `null`, never `0`.
 | `agent_energy_profiler/` | the measurement instrument: a standalone, paradigm-agnostic package (events, sampling, attribution, trajectory accounting, aggregation, figures) |
 | `chain_of_relations/` | the agents (`methods/cor`, `methods/tog`, `methods/pog`), KG backends, LLM API wrapper, runner (`run.py`), evaluators (`eval/`) |
 | `measurement/` | experiment-side entry points: measured-run orchestrator, hardware probe, outcome export, figure packages, run audits |
-| `measurement/runs/` | measured run artifacts (git-ignored) |
-| `results/` | predictions and per-question detail JSONs (git-ignored) |
+| `measurement/runs/` | raw measured-run artifacts (git-ignored; the paper's runs are archived externally) |
+| `results/analysis/c2_paper/`, `results/tables/`, `results/figures/` | the paper's derived results: CSV/JSON statistics, tables, PDF figures (tracked) |
+| `results/<method>/...` | raw predictions and per-question detail JSONs (git-ignored; the paper's are archived externally) |
 | `datasets/` | question sets plus `webqsp_official_gold.json`, the parse-level WebQSP gold |
 | `scripts/` | `run_experiments.sh` (portable run driver), gold builder, git hooks |
 | `tests/` | profiler, instrumentation, boundary, evaluation and figure tests |
-| `docs/` | SETUP, RUNBOOK, ROADMAP |
+| `docs/` | REPRODUCE (paper reproduction), SETUP, RUNBOOK; `archive_manifest.tsv` (raw-data checksums) |
 
 The dependency direction is one-way and test-enforced
 (`tests/test_package_boundary.py`): a host may import the profiler, never the
@@ -102,14 +123,16 @@ for GPU energy. Without it GPU energy is reported unavailable, never estimated.
 > RAPL, so `measured_energy_j` is `null` there and the run is a *validation run*,
 > not a citable measurement. A complete measurement requires every boundary
 > domain to be readable — check with the hardware probe below, and see
-> [MEASUREMENT_SPEC.md](MEASUREMENT_SPEC.md) §12.
+> [MEASUREMENT_SPEC.md](MEASUREMENT_SPEC.md) §12. The paper's runs are GPU-only in
+> this sense. The paper reports their GPU energy, and only that, as its stated
+> measurement boundary.
 
 ---
 
 ## Installation
 
 ```bash
-git clone -b energy-instrumentation https://github.com/VeiledTee/Chain-of-Relations-Emissions.git
+git clone -b c2-preliminary-interventions https://github.com/VeiledTee/Chain-of-Relations-Emissions.git
 cd Chain-of-Relations-Emissions
 
 python3 -m venv .venv
@@ -125,12 +148,18 @@ Check the harness imports and the host's measurement capability:
 
 ```bash
 python -c "import chain_of_relations, agent_energy_profiler; print('harness OK')"
-python measurement/validate_hardware.py --json measurement/hardware_report.json
+python measurement/validate_hardware.py --json ~/hardware_report.json
 ```
+
+Write the report outside the repository. `measurement/hardware_report.json` is the
+committed report of the paper's measurement host, and an untracked file in the
+repository makes `full`-mode runs abort as a dirty tree.
 
 Read the **MEASUREMENT BOUNDARY** block in that output. All three additive
 domains must be `SUPPORTED` and `measurement_complete possible on this host`
-must be `True` before a run can be cited.
+must be `True` before a complete-boundary (GPU + CPU package + DRAM) measurement
+can be cited. On a host where only GPU energy is `SUPPORTED`, as on the paper's
+WSL2 host, only GPU energy can be reported, labelled as GPU-only.
 
 ---
 
@@ -460,6 +489,9 @@ file changed, and prints a `PASS run artifacts and prediction files unchanged` l
 
 ## Reproducing the current WebQSP analysis
 
+This section describes the earlier WebQSP-only analysis scripts. The paper's analyses
+use different scripts; see [docs/REPRODUCE.md](docs/REPRODUCE.md).
+
 With the three WebQSP Gemma-3-4B runs present in `measurement/runs/` (naming
 convention `<method>_<dataset>_<model>_<MMDD>_<HHMM>`):
 
@@ -498,8 +530,9 @@ Expect `CoR 48.60 / 57.72`, `ToG 35.39 / 48.93`, `PoG 32.55 / 40.09`
   was readable. Attributed events carry `available_energy_domains` and
   `measurement_complete`; an incomplete run is not a citable measurement.
 - **Development hosts.** The WSL2 development machine exposes no RAPL, so its
-  runs are GPU-only and `measured_energy_j` is `null`. The existing WebQSP runs
-  in this repository are of that kind — real-model validation, not study results.
+  runs are GPU-only and `measured_energy_j` is `null`. The paper's runs were made
+  on this host. Their reported energy is GPU energy, the paper's stated boundary,
+  and none of the paper's claims concern CPU, DRAM or full-system energy.
 - **Missing is not zero.** An unreadable domain stays `null` and any total
   containing it is `null` too. Nothing is estimated to fill a gap, and the
   visualizer refuses an unmeasured domain rather than drawing zeros.
@@ -547,10 +580,10 @@ scripts/run_experiments.sh                               # 1-question smoke of a
 
 | Document | Contents |
 |---|---|
+| [docs/REPRODUCE.md](docs/REPRODUCE.md) | reproducing the paper: runs, provenance, analysis commands, raw-data archive, reconstructed launch commands |
 | [docs/SETUP.md](docs/SETUP.md) | Freebase/Virtuoso, vLLM and harness installation from scratch |
 | [docs/RUNBOOK.md](docs/RUNBOOK.md) | running experiments, verification, eval, figures, validation protocol |
 | [MEASUREMENT_SPEC.md](MEASUREMENT_SPEC.md) | authoritative protocol: boundary, schema v1, taxonomy, missing-domain policy, trajectory accounting, host capability gate, analysis contract |
-| [docs/ROADMAP.md](docs/ROADMAP.md) | status, development-host findings, phase plan |
 | [CLAUDE.md](CLAUDE.md) | project contract and schema-v1 field definitions |
 
 ---

@@ -1,0 +1,8 @@
+# Generated analysis outputs are committed byte-for-byte as the analysis scripts
+# write them (Python's csv module ends rows with CRLF), so docs/REPRODUCE.md's
+# byte-identical regeneration check holds. Never convert their line endings and
+# do not apply whitespace checks to them.
+results/** -text -whitespace
+
+# README.md has used CRLF line endings throughout its history.
+README.md whitespace=cr-at-eol

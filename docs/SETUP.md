@@ -12,7 +12,7 @@ the probe can still run everything below; its runs are validation runs.
 
 Related: [../README.md](../README.md) (overview) ·
 [RUNBOOK.md](RUNBOOK.md) (running experiments) ·
-[ROADMAP.md](ROADMAP.md) (project status and history).
+[REPRODUCE.md](REPRODUCE.md) (reproducing the paper).
 
 ---
 
@@ -171,7 +171,7 @@ curl -s --max-time 60 http://localhost:8000/v1/chat/completions \
 
 ```bash
 tmux new -s run
-cd ~ && git clone -b energy-instrumentation https://github.com/VeiledTee/Chain-of-Relations-Emissions.git
+cd ~ && git clone -b c2-preliminary-interventions https://github.com/VeiledTee/Chain-of-Relations-Emissions.git
 cd Chain-of-Relations-Emissions
 python3 -m venv .venv && source .venv/bin/activate
 pip install -r requirements.txt

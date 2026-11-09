@@ -6,11 +6,51 @@ local/
 trash/
 tmp/
 papers/
-results/
 results_archived/
-measurement/runs/
-measurement/hardware_report.json
 scripts/run.sh
+
+# Raw run directories (events, power timelines, per-question step histories) are
+# archived externally; see docs/REPRODUCE.md and docs/archive_manifest.tsv.
+measurement/runs/
+
+# results/: only the paper's derived artifacts are tracked. Everything else under
+# results/ (raw per-question outputs, superseded tables, meeting material) stays local.
+results/*
+!results/analysis/
+results/analysis/*
+!results/analysis/c2_paper/
+!results/tables/
+results/tables/*
+!results/tables/c2_paper/
+!results/tables/correctness_coverage/
+results/tables/correctness_coverage/*
+!results/tables/correctness_coverage/*.csv
+!results/figures/
+results/figures/*
+!results/figures/c2_paper/
+results/figures/c2_paper/*
+!results/figures/c2_paper/*.pdf
+!results/figures/correctness_coverage/
+results/figures/correctness_coverage/*
+!results/figures/correctness_coverage/*.pdf
+
+# Manuscript and private material are not part of this repository: the paper
+# source and drafts, planning / meeting notes, and other papers' PDFs.
+docs/paper/
+docs/planning/
+docs/C2_CHECKPOINT.md
+docs/ROADMAP.md
+*.tex.bak
+*.aux
+*.bbl
+*.blg
+*.synctex.gz
+
+# Generated PNG previews and local scratch outputs (PDFs are the tracked figures)
+results/**/*.png
+
+# Windows download markers
+*:Zone.Identifier
 
 # Byte-compiled / optimized / DLL files
 __pycache__/

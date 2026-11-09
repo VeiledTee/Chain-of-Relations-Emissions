@@ -1,0 +1,7 @@
+dataset,system,n_questions,n_evaluable,n_no_gold_relation,n_no_root_rank_call,n_join_mismatch,root_gold_relation_available_pct,n_root_gold_unavailable,root_gold_selected_given_available_pct,fully_correct_pct_if_available,fully_correct_pct_if_unavailable,fully_correct_pct_if_selected,fully_correct_pct_if_available_not_selected,pct_of_not_fully_correct_with_root_unavailable
+webqsp,PoG,1639,1639,0,0,0,99.206833,13,59.348093,26.322263,0.0,33.160622,16.33888,1.0
+webqsp,ToG,1639,1639,0,0,0,99.206833,13,54.98155,23.370234,15.384615,30.089485,15.163934,0.802568
+webqsp,CoR,1639,1639,0,0,0,99.206833,13,54.612546,38.00738,0.0,48.986486,24.796748,1.188119
+cwq,PoG,3520,3520,0,0,0,99.375,22,61.320755,21.726701,13.636364,25.314685,16.038433,0.689155
+cwq,ToG,3520,3520,0,0,0,99.375,22,60.23442,18.610635,13.636364,20.882772,15.168943,0.662945
+cwq,CoR,3520,3520,0,0,0,99.261364,26,51.574127,19.633658,15.384615,21.809101,17.316785,0.777385

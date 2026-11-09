@@ -1,0 +1,7 @@
+Dataset,Agent,F1,H@1,GPU Wh/q,GPU Wh/q 95% CI,Energy ratio to lowest,LLM calls/q,Output tokens/q,Fallback %,Pareto status
+WebQSP,PoG,32.55,40.09,0.271,"[0.258, 0.286]",1.00,5.34,311,31.2,frontier
+WebQSP,ToG,35.39,48.93,0.718,"[0.677, 0.755]",2.65,6.89,842,61.9,dominated by CoR
+WebQSP,CoR,48.60,57.72,0.386,"[0.365, 0.407]",1.42,5.36,427,14.4,frontier
+CWQ,PoG,23.50,25.54,0.614,"[0.583, 0.646]",1.00,10.44,693,30.4,frontier
+CWQ,ToG,22.66,26.76,1.310,"[1.269, 1.348]",2.13,12.13,1568,70.1,"dominated by CoR, PoG†"
+CWQ,CoR,24.20,29.23,0.632,"[0.608, 0.658]",1.03,8.06,668,21.8,frontier

@@ -1,0 +1,3 @@
+dataset,system,n_questions,rank_calls,repeat_rank_calls,repeat_pct_of_rank_calls,repeat_gpu_pct_of_trajectory_energy,questions_with_repeat,questions_with_reverse_retrieval,questions_with_repeat_and_reverse_retrieval,questions_with_repeat_and_reverse_entity_select,repeats_with_reverse_event_between
+webqsp,PoG,1639,2229,110,4.934948,2.169114,51,121,51,50,72
+cwq,PoG,3520,13006,1094,8.411502,4.695379,439,962,438,433,923
