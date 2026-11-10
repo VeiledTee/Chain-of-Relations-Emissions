@@ -263,3 +263,6 @@ bad_qids*.txt
 todo_*.txt
 *.log
 .venv/
+
+# Local AI-assistant instructions (not part of the public release)
+CLAUDE.md

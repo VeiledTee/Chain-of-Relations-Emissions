@@ -52,7 +52,8 @@ Full commit hashes: `1a1077132560a34a704609c27af3323287ca479e`,
 There is **no separate unchanged-rerun control run**. The run-to-run reference used in
 the paper (root ordered selection agreement 67.5% / 67.6%) is the PoG-Rank-Cache vs PoG
 comparison at the root ranking call, where the cache cannot hit (`variant_deltas.csv`,
-column `root_same_ordered_reference_pct`).
+column `root_same_ordered_reference_pct`). See Section 6.1 for what this reference does
+and does not cover.
 
 ### Configuration (agent arguments identical across all 12 runs, from each `param.json`)
 
@@ -171,13 +172,13 @@ the figure file the paper includes.
 | Trajectory energy vs search progress: slopes, medians, calls per question, call-position effect | `paper-numbers` | `trajectory_growth.csv`, `trajectory_growth_models.json`; `fig3_trajectory_growth.pdf` |
 | Stopping behaviour (first-hop stops, depth-limit share and its energy) | `correctness_coverage_analysis.py mechanisms` | `search_depth_outcome.csv` |
 | Not-fully-correct vs fully-correct energy ratios, energy per output token | `correctness_coverage_analysis.py core` / `forest` | `correctness_energy_summary.csv`; `results/figures/c2_paper/fig4_correctness_energy.pdf` |
-| Fully / partially / zero-F1 split; share of energy spent before closed-book fallback (86–98%) | `correctness_coverage_analysis.py three-way` / `core` | `correctness_energy_threeway*.csv`, `fallback_energy.csv`, `correctness_energy_by_fallback.csv`; `results/figures/correctness_coverage/fig_threeway_correctness_energy.pdf` |
-| Gold answer MIDs present in the local graph (13,820 MIDs / 5,098 questions) | `scripts/build_gold_entity_presence.py` (needs Virtuoso) | `gold_entity_presence_summary.csv` |
+| Fully / partially / zero-F1 split; share of energy spent before closed-book fallback (`fallback_energy.csv`, `pct_before_fallback_attributed`: 85.9–97.5% over all fallback questions per run, up to 98.6% in the `depth_exhausted` subgroups) | `correctness_coverage_analysis.py three-way` / `core` | `correctness_energy_threeway*.csv`, `fallback_energy.csv`, `correctness_energy_by_fallback.csv`; `results/figures/correctness_coverage/fig_threeway_correctness_energy.pdf` |
+| Gold answer MIDs present in the local graph (13,820 MIDs / 5,098 questions) | `scripts/build_gold_entity_presence.py` (needs Virtuoso) | `gold_entity_presence_summary.csv`. The distinct-MID count is printed by the script, not stored in a CSV: `n_gold_entities` in `gold_entity_presence.csv` is per question (sums to 23,415). The count can be checked without Virtuoso from the script's `webqsp_gold()` / `cwq_gold()` loaders (union of all parses' MIDs: 13,820, in 5,098 questions with at least one MID) |
 | Root relation availability and selection | `correctness_coverage_analysis.py core` | `root_candidate_availability.csv` |
 | PoG exact-repeat ranking calls | `correctness_coverage_analysis.py mechanisms`; `rank-repeats` | `pog_repeat_rank_calls.csv`; `rank_repeats.csv` |
 | Score-Stop / Rank-Compact / Rank-Cache: per-call and trajectory energy, F1 deltas, root selection agreement | `variant-deltas` | `variant_deltas.csv`; `results/tables/c2_paper/table2_interventions.*` |
 | Rank-Cache hit rate and avoided ranking energy | `rank-repeats` | `rank_repeats.csv` |
-| NVML counter-read caveat | — | `measurement/hardware_report.json` (undisturbed counter ÷ integrated power = 1.015); per-run counter ÷ integrated ratios in `run_summary.json`. The per-read loss estimate comes from a validation study in the separate `agent-energy-profiler` repository (`docs/NVML_COUNTER_VALIDATION.md`), not included here. |
+| NVML counter-read caveat | — | `measurement/hardware_report.json` (undisturbed counter ÷ integrated power = 1.015); per-run counter ÷ integrated ratios in `run_summary.json`. The per-read loss estimate comes from a validation study in the separate `agent-energy-profiler` repository (`docs/NVML_COUNTER_VALIDATION.md`), not included here. See Section 6.4. |
 
 `fig4_intervention_response.pdf`, `figA1_compact_behavioural_chain.pdf` and
 `fig_correctness_vs_energy.pdf` are also generated and tracked but are not used in the
@@ -430,3 +431,91 @@ outputs, so `git diff --stat` shows which results changed. Notes:
   `scripts/build_gold_entity_presence.py` against your own Virtuoso endpoint if needed.
 - Outputs from a partial run (`--run_size` other than `-1`) are not comparable to the
   paper: the analyses assume the full question sets.
+
+---
+
+## 6. Interpretation limits of the committed outputs
+
+Each item below was checked against the code and the committed outputs. None of them
+changes a committed number. They limit what the numbers can be used to show.
+
+### 6.1 Root-selection agreement reference (`variant_deltas.csv`)
+
+- `root_same_ordered_pct` compares **only the first `relation_rank` call of each
+  question** (the root state), not selections later in the trajectory. It counts only
+  questions where baseline and variant rendered a byte-identical user prompt at that
+  call (`root_identical_prompt`), and compares relation ids without direction
+  (`first_rank_state` in `measurement/c2_paper_analysis.py`).
+- `root_same_ordered_reference_pct` is the same statistic for **PoG-Rank-Cache vs PoG**,
+  copied into every row of the same dataset (`root_reference_source`). It is a **PoG**
+  reference. It is not a CoR measurement: no CoR rerun with the unchanged ranking prompt
+  exists. CoR's ranking prompt and model differ from PoG's, so the PoG figure only
+  stands in for CoR's run-to-run agreement.
+- The Rank-Cache cache is scoped to one question and starts empty
+  (`chain_of_relations/methods/pog_rank_cache/agent.py`), so it cannot hit at the root
+  call. At the root it behaves as a second run of baseline PoG.
+- Denominators differ. Between the two PoG runs only 1,450 / 1,639 (WebQSP) and
+  2,814 / 3,520 (CWQ) root user prompts were byte-identical. Rank-Compact changes only
+  the `relation_pruning` system prompt (`methods/cor_rank_compact/prompt.yml`), so its
+  root user prompts match the CoR baseline in all 1,639 / 3,520 questions.
+
+### 6.2 Cross-session drift (intervention vs frozen baseline)
+
+The baselines and the interventions ran in separate sessions (dates in Section 1). The
+paired bootstrap intervals in `variant_deltas.csv` cover question sampling only. They do
+not cover drift between sessions or run-to-run decoding variance.
+`untouched_reason_wh_per_call_pct` shows drift: it is the change in mean GPU energy per
+`llm:reason` call, an operation whose prompt template the variant does not modify.
+
+| Variant | WebQSP | CWQ |
+|---|---|---|
+| PoG-Rank-Score-Stop | +2.2% | +5.1% |
+| PoG-Rank-Cache | +0.3% | −0.8% |
+| CoR-Rank-Compact | −1.3% | −1.4% |
+
+Score-Stop changes only the `relation_rank` request (one stop string,
+`methods/pog_rank_score_stop/agent.py`). Its reasoning calls still cost 2–5% more per
+call in its run. That drift has the same size as its whole-trajectory change
+(`wh_per_q_pct` −1.8% / −4.8%) and works against the expected saving
+(`local_counterfactual_saving_pct` 7.5% / 7.2%). The Score-Stop trajectory delta is
+therefore **inconclusive**. It is not evidence that the per-call saving was absent at
+trajectory level. Rank-Compact's drift (about −1.4%) is small next to its +15%
+trajectory change.
+
+### 6.3 ToG is the CoR-distributed implementation, not the original release
+
+All ToG numbers come from `chain_of_relations/methods/tog` with the shared
+`chain_of_relations/tools/entity_prune.py`. Its defaults (`sample_entity_threshold=500`,
+`max_token=512`) are unchanged from the upstream Chain-of-Relations initial commit
+(`0696eb0`) and were used in both ToG runs (`param.json`). The original ToG release
+(GasolSun36/ToG, commit `934064c`, `ToG/main_freebase.py`) behaves differently:
+
+| | Original ToG | CoR-distributed ToG (these runs) |
+|---|---|---|
+| Entity candidates sent to the entity-scoring call | random sample of `num_retain_entity=5` when ≥ 20 candidates | all candidates up to 499; random sample of 500 when ≥ 500 |
+| Max generated tokens | `max_length=256` | `max_token=512` |
+| Temperatures (exploration / reasoning) | 0.4 / 0 | 0.01 / 0.01 |
+| Score-count mismatch | uniform scores (`clean_scores`) | uniform scores (same behaviour) |
+
+`results/tables/correctness_coverage/tog_entity_prune_discards.csv` shows the effect.
+Entity-pruning calls with ≥ 20 candidates are 42.6% (WebQSP) / 42.6% (CWQ) of ToG's
+pruning calls. Their replies are mostly discarded (94.8% / 93.4% in the 20–499 bin,
+100% at 500+). They account for 30.0% / 28.1% of ToG's trajectory GPU energy. With 2–19
+candidates the discard rate is 5.9% / 6.9%. The original ToG would have scored 5
+sampled entities in the ≥ 20 cases. ToG's operation profile and total energy here
+therefore describe this implementation and configuration, not the original ToG release.
+
+### 6.4 NVML counter vs integrated power
+
+Across the 12 runs, counter energy ÷ integrated sampled power
+(`run_summary.json`, `nvml.counter_over_integrated`) is 0.853–0.876. The undisturbed
+10-second check in `measurement/hardware_report.json` gives 1.015. The committed
+outputs do not show that frequent counter reads cause this gap. Per run, the ratio does
+not track the in-band read rate (`nvml.inband_reads_per_s`, 6.5–16.5 reads/s). For
+example, ToG CWQ reads 6.5 /s with ratio 0.876, CoR-Rank-Compact WebQSP 16.5 /s with
+0.866, and CoR-Rank-Compact CWQ 8.2 /s with 0.853. The read-rate explanation rests on
+the external validation study cited in Section 3, which is not in this repository.
+Relative comparisons are less affected than absolute Wh. `variant_deltas.csv` reports
+each trajectory delta from both sources (`wh_per_q_pct`, counter;
+`wh_per_q_integrated_pct`, integrated power). The two agree in sign but can differ in
+size, for example CoR-Rank-Compact CWQ +15.2% vs +19.4%.

@@ -592,7 +592,6 @@ scripts/run_experiments.sh                               # 1-question smoke of a
 | [docs/SETUP.md](docs/SETUP.md) | Freebase/Virtuoso, vLLM and harness installation from scratch |
 | [docs/RUNBOOK.md](docs/RUNBOOK.md) | running experiments, verification, eval, figures, validation protocol |
 | [MEASUREMENT_SPEC.md](MEASUREMENT_SPEC.md) | authoritative protocol: boundary, schema v1, taxonomy, missing-domain policy, trajectory accounting, host capability gate, analysis contract |
-| [CLAUDE.md](CLAUDE.md) | project contract and schema-v1 field definitions |
 
 ---
 

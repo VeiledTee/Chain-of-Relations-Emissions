@@ -1521,7 +1521,7 @@ def write_rows(path, rows, fields):
 
 def save_figure(fig, out_dir, stem, png=True):
 	"""Write stem.pdf, and stem.png too unless png=False. Final thesis figures
-	pass png=False (PDF only, per CLAUDE.md's Generated Artifact Hygiene);
+	pass png=False (PDF only);
 	diagnostic/intermediate figures keep the PNG+PDF default."""
 	pdf = os.path.join(out_dir, f"{stem}.pdf")
 	fig.savefig(pdf, bbox_inches="tight", metadata={"CreationDate": None, "ModDate": None})

@@ -271,7 +271,7 @@ def main(argv=None):
 	# ---- v2 (review only, does not touch fig8_workload_by_correctness.pdf/.png):
 	# log y-axis, trimmed tick text, shorter non-claiming title, PDF only
 	# (this figure is moving to supplementary, so it drops the PNG duplicate
-	# per CLAUDE.md's "final thesis figures: PDF only" hygiene rule).
+	# because final figures are PDF only).
 	with plt.rc_context(v.STYLE):
 		fig, grid = plt.subplots(len(DATASET_ORDER), len(SYSTEM_ORDER), figsize=(11.4, 7.8),
 		                         sharey=True)

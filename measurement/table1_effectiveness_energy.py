@@ -387,7 +387,7 @@ def main(argv=None):
 
 	# figures_out/plot_order/colour_of are shared by every figure below: the
 	# 2x3 supplementary tradeoff figure and the RQ3 main F1-energy frontier
-	# figure (see CLAUDE.md Generated Artifact Hygiene).
+	# figure.
 	figures_out = os.path.abspath(os.path.expanduser(args.out_figures))
 	os.makedirs(figures_out, exist_ok=True)
 	plot_order = [s for s in ("PoG", "ToG", "CoR") if s in {r["method"] for r in table_rows}]
