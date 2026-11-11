@@ -276,6 +276,16 @@ reading the code differences, not by re-running the historical commits.
    itself. See `docs/SETUP.md` for the FlashInfer version workaround and for checking
    that the server completes a generation.
 
+   **Run vLLM on the same host as the harness, as a host process** (not in a container
+   or on another machine). Energy is read from the local GPU through NVML, so the
+   server must run on the measured GPU. The full-mode preflight
+   (`measurement/run_preflight.py`) also finds the server by reading process command
+   lines from `/proc`, verifies `--revision` against `MODEL_REVISION`, and records the
+   serving configuration from that command line. If no `vllm serve` process is
+   visible, the run is not aborted, but the revision is recorded only as
+   `declared_not_verifiable` and the serving configuration as `null`. The six
+   intervention runs recorded a verified revision and their command line this way.
+
 4. **Freebase / Virtuoso.** Download and serve the prebuilt database as described in
    `docs/SETUP.md` ("Freebase"). The agents query `FREEBASE_SPARQL_ENDPOINT`
    (`http://127.0.0.1:8890/sparql` in all paper runs); the data is in the named graph
@@ -301,7 +311,17 @@ reading the code differences, not by re-running the historical commits.
    export MODEL_NAME="google/gemma-3-4b-it"         # must match --served-model-name
    export MODEL_REVISION="093f9f388b31de276ce2de164bdc2081324b9767"
    export FREEBASE_SPARQL_ENDPOINT="http://127.0.0.1:8890/sparql"
+   export OPENAI_TIMEOUT=300                        # LLM request timeout, seconds
    ```
+
+   **Verified vs. reconstructed settings.** `OPENAI_TIMEOUT=300` is a verified
+   historical setting: every one of the 12 runs logged `timeout: 300.0s` when it
+   initialised the LLM client (`run.log`). Without it the code default is 30 s
+   (`chain_of_relations/llm_api.py`), which changes when requests are retried. The
+   endpoint, model name and revision are also recorded in the runs. Other settings
+   in this section that are marked as not recorded (vLLM version, package versions,
+   the FlashInfer bypass, the baselines' serving flags, `SPARQL_TIMEOUT`, left at its
+   code default here) are recommended reconstruction settings, not verified history.
 
    `measure_run.py` runs a preflight in its default `full` mode. It aborts if the
    working tree is dirty, if `MODEL_REVISION` is missing or does not match the

@@ -1,8 +1,19 @@
 # Setup — From-Scratch Local Environment
 
 Environment build for this repository: Virtuoso (Freebase), vLLM (inference)
-and the CoR harness. Target: fresh Ubuntu 22.04/24.04, NVIDIA GPU (24GB+),
-200GB+ disk, 64GB+ RAM.
+and the CoR harness. Target: fresh Ubuntu 24.04 (system Python 3.12), NVIDIA GPU
+(24GB+), 200GB+ disk, 64GB+ RAM.
+
+**Python 3.12 or newer is required.** The pinned `numpy==2.5.1` and `scipy==1.18.0`
+in `requirements.txt` do not install on older Pythons. Ubuntu 22.04 ships Python
+3.10: on 22.04, install Python 3.12 separately (e.g. from the deadsnakes PPA) and
+create every virtual environment below with `python3.12 -m venv` instead of
+`python3 -m venv`. (`pyproject.toml`'s `>=3.9` covers only the dependency-free
+`agent_energy_profiler` package, not `requirements.txt`.)
+
+For the exact commands behind the paper's 12 runs (Gemma 3 4B, revision-pinned
+server, measured launches), use [REPRODUCE.md](REPRODUCE.md) §5. This document
+builds the host they run on.
 
 This document builds a **working** host. It does not make a host **eligible for
 citable measurements** — that gate is the hardware capability probe, covered
@@ -22,9 +33,12 @@ Related: [../README.md](../README.md) (overview) ·
 
 ```bash
 sudo apt update && sudo apt install -y git curl tmux unzip python3-venv python3-pip
-nvidia-smi                                    # curl -fsSL https://get.docker.com | sudo sh
+python3 --version                             # must be 3.12 or newer (see above)
+nvidia-smi                                    # NVIDIA driver must already be installed
+curl -fsSL https://get.docker.com | sudo sh   # Docker Engine (runs Virtuoso)
 sudo usermod -aG docker $USER && newgrp docker
-docker run --rm hello-world                   # ```
+docker run --rm hello-world
+```
 
 Record for provenance: `nvidia-smi --query-gpu=name,driver_version --format=csv`,
 `lsb_release -a`, `nproc`, `free -g`, `df -h`.
@@ -149,10 +163,20 @@ pip install "flashinfer-cubin==0.5.2" || export FLASHINFER_DISABLE_VERSION_CHECK
 # Pinning flashinfer-cubin==0.5.2 (the line above) removes the need for it.
 export FLASHINFER_DISABLE_VERSION_CHECK=1
 
-vllm serve Qwen/Qwen2.5-7B-Instruct --host 0.0.0.0 --port 8000 \
-  --dtype bfloat16 --max-model-len 32768 --max-num-seqs 1 \
-  --gpu-memory-utilization 0.90
+# google/gemma-3-4b-it is gated: accept its licence on Hugging Face first and
+# export HF_TOKEN in this shell (REPRODUCE.md §5.1 step 2).
+export HF_TOKEN=<your token>
+
+# The paper's server command (as recorded by the intervention runs; REPRODUCE.md §5.1 step 3):
+vllm serve google/gemma-3-4b-it \
+  --revision 093f9f388b31de276ce2de164bdc2081324b9767 \
+  --served-model-name google/gemma-3-4b-it \
+  --host 0.0.0.0 --port 8000 --dtype bfloat16 \
+  --max-model-len 32768 --max-num-seqs 1 --gpu-memory-utilization 0.90
 # --max-model-len 32768 is REQUIRED (8192 caused silent agentic degradation).
+# Run vLLM as a process on this host (not in a container or on another machine):
+# the measured-run preflight reads its command line from /proc to verify
+# --revision and record the serving configuration (REPRODUCE.md §5.1 step 3).
 # Wait for "Application startup complete." then detach: Ctrl-B D
 ```
 
@@ -165,7 +189,7 @@ curl -s http://localhost:8000/v1/models | grep -o '"max_model_len":[0-9]*'  # 32
 # Require a completed generation:
 curl -s --max-time 60 http://localhost:8000/v1/chat/completions \
   -H 'Content-Type: application/json' \
-  -d '{"model":"Qwen/Qwen2.5-7B-Instruct","messages":[{"role":"user","content":"Say OK"}],"max_tokens":5}' \
+  -d '{"model":"google/gemma-3-4b-it","messages":[{"role":"user","content":"Say OK"}],"max_tokens":5}' \
   | grep -o '"content":"[^"]*"'
 ```
 
@@ -181,7 +205,8 @@ pip install -r requirements.txt
 # Environment — put these in ~/.bashrc as well:
 export OPENAI_BASE_URL="http://localhost:8000/v1"
 export OPENAI_API_KEY="dummy"                    # non-empty; value ignored
-export MODEL_NAME="Qwen/Qwen2.5-7B-Instruct"     # must match served name EXACTLY
+export MODEL_NAME="google/gemma-3-4b-it"         # must match served name EXACTLY
+export MODEL_REVISION="093f9f388b31de276ce2de164bdc2081324b9767"  # required by measured runs
 export FREEBASE_SPARQL_ENDPOINT="http://127.0.0.1:8890/sparql"
 export OPENAI_TIMEOUT=300                        # 30s default causes double-billed retries
 export FLASHINFER_DISABLE_VERSION_CHECK=1
