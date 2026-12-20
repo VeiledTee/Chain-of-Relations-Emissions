@@ -1,0 +1,7 @@
+intervention,baseline,dataset,n,wh_per_q_base,wh_per_q_intervention,delta_e_wh_per_q,delta_e_ci95_low,delta_e_ci95_high,p_one_sided,alpha,reject_h0,energy_pct_change,energy_pct_change_ci95_low,energy_pct_change_ci95_high,bootstrap_resamples,bootstrap_seed
+PoG-Rank-Score-Stop,PoG,webqsp,1639,0.270756,0.265824,-0.00493215,-0.0185226,0.00959095,0.262827,0.05,False,-1.82162,-6.73469,3.5737,100000,42
+PoG-Rank-Score-Stop,PoG,cwq,3520,0.613656,0.584107,-0.0295486,-0.0595559,0.000282125,0.0280897,0.05,True,-4.81518,-9.44799,0.0477363,100000,42
+CoR-Rank-Compact,CoR,webqsp,1639,0.385652,0.446282,0.0606297,0.0357274,0.0860516,1,0.05,False,15.7213,9.10639,22.7643,100000,42
+CoR-Rank-Compact,CoR,cwq,3520,0.631785,0.727742,0.095957,0.0632028,0.128929,1,0.05,False,15.1882,9.82794,20.7532,100000,42
+PoG-Rank-Cache,PoG,webqsp,1639,0.270756,0.282479,0.0117233,-0.00527802,0.0311983,0.923321,0.05,False,4.32984,-1.90223,11.7212,100000,42
+PoG-Rank-Cache,PoG,cwq,3520,0.613656,0.586083,-0.0275726,-0.055617,0.000121417,0.0248198,0.05,True,-4.49316,-8.83413,0.0205695,100000,42

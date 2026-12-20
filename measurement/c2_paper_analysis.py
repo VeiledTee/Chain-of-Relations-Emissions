@@ -30,10 +30,25 @@ rank-repeats    Exact-repeat relation_rank audit on the frozen PoG/ToG/CoR
 variant-deltas  Variant-vs-frozen deltas on the counter and integrated-power
                 bases with a paired bootstrap over questions, behavioural
                 deltas, and root-state paired selection agreement
-                (Sections 10.2, 11.2). Writes variant_deltas.csv (adds paired
+                (Sections 10.2, 11.2). dE (delta_e_*) is intervention minus
+                baseline mean trajectory GPU Wh/question; wh_per_q_pct* is the
+                descriptive percentage change. Writes variant_deltas.csv (adds paired
                 F1 CIs, targeted-operation per-call effects from
                 run_summary.json and the local counterfactual). Needs
                 per_question.csv and run_summary.json.
+energy-tests    One-sided paired tests of H0: dE >= 0 vs H1: dE < 0, with
+                dE = mean intervention - mean baseline trajectory GPU energy
+                in Wh/question (the same intervention-minus-baseline
+                convention as dF1), for the six intervention-dataset
+                comparisons (PoG baseline for Score-Stop / Rank-Cache, CoR for
+                Rank-Compact). Questions matched by ID; stops if the sets
+                differ. Null-imposed studentized paired bootstrap
+                (paper_bootstrap.paired_reduction_test), alpha = 0.05, no
+                multiple-testing adjustment. Writes energy_reduction_tests.csv
+                (dE and its paired 95% CI, one-sided p-value, decision, and the
+                percentage change of the means with its CI as a separately
+                labelled descriptive measure) into --out. Reads only the frozen
+                trajectory_summary.csv files.
 paper-numbers   Paper Table 1 / Section 4.1 / Figure 3 numbers: per-system
                 baseline rows with the canonical Table 1 bootstrap
                 (baseline_systems.csv), paired cross-system energy ratios and F1
@@ -51,6 +66,21 @@ compact-mediation
                 summaries incl. the top-1 x breadth cross-tab) into --out.
                 Needs per_question.csv.
 
+hypothesis-tests
+                Two-sided, unadjusted p-values for the paper's Section 4.1,
+                4.3 and 4.4 claims (hypothesis_tests.csv): the three pairwise baseline
+                comparisons per dataset on mean whole-trajectory GPU energy and
+                mean F1 (paired studentized bootstrap, paper_bootstrap.
+                paired_mean_test), and WebQSP deepest-depth vs shallower
+                fully-correct rate per system (two-sample, paper_bootstrap.
+                two_sample_mean_test), and Figure 4's not-fully-correct vs
+                fully-correct mean energy ratio per system and dataset
+                (two-sample, checked against correctness_energy_summary.csv).
+                Estimates and 95% CIs are the existing
+                percentile intervals and are checked against
+                cross_system_comparisons.csv. Needs per_question.csv and the
+                frozen run directories (read-only).
+
 Run order: per-question first; the other subcommands read its outputs.
 
 Inputs (read-only): measurement/runs/<run>/{events_attributed.jsonl,
@@ -59,8 +89,10 @@ and per-question step histories. Effectiveness is scored by
 measurement/export_outcomes.py, this project's one evaluator. Energy is NVML GPU
 energy only; CPU/DRAM were not measured in these runs.
 
-Everything is deterministic: no sampling except the bootstrap, whose seed is
-fixed (20261025, as in the audit).
+Everything is deterministic: no sampling except the bootstrap, which is the
+canonical measurement/paper_bootstrap.py convention (100,000 resamples,
+default_rng(42), 95% percentile intervals; paired designs resample one shared
+question index for both arms).
 """
 
 import argparse
@@ -80,10 +112,11 @@ sys.path.insert(0, ROOT)
 sys.path.insert(0, HERE)
 
 import export_outcomes  # noqa: E402
+import paper_bootstrap as pb  # noqa: E402
 
 J_PER_WH = 3600.0
-BOOTSTRAP_SEED = 20261025
-BOOTSTRAP_REPS = 2000
+BOOTSTRAP_SEED = pb.SEED
+BOOTSTRAP_REPS = pb.N_RESAMPLES
 
 # (system, dataset, run dir under measurement/runs, results dir with predict.jsonl
 # and one <question_id>.json step history per question). The frozen C2 runs.
@@ -150,13 +183,22 @@ def pct(a, q):
 
 
 def paired_ratio_bootstrap(a, b):
-    """Percent change of mean(b) over mean(a), with a paired percentile bootstrap."""
-    rng = np.random.default_rng(BOOTSTRAP_SEED)
-    n = len(a)
-    est = (b.mean() / a.mean() - 1) * 100
-    idx = rng.integers(0, n, size=(BOOTSTRAP_REPS, n))
-    d = (b[idx].mean(1) / a[idx].mean(1) - 1) * 100
-    return est, np.percentile(d, 2.5), np.percentile(d, 97.5)
+    """Percent change of mean(b) over mean(a), with a paired percentile bootstrap.
+
+    Each replicate recomputes (mean(b*) / mean(a*) - 1) x 100 on one shared
+    resample of questions (paper_bootstrap.paired)."""
+    return pb.paired(a, b, pb.mean_pct_change, reps=BOOTSTRAP_REPS, seed=BOOTSTRAP_SEED)
+
+
+def mean_diff_wh(a, b):
+    """(mean(b) - mean(a)) / 3600: ΔE in Wh/question from per-question joules."""
+    return pb.mean_diff(a, b) / J_PER_WH
+
+
+def paired_delta_e_bootstrap(a, b):
+    """ΔE = mean intervention - mean baseline energy, in Wh/question (a, b in J per question),
+    with a paired percentile bootstrap (paper_bootstrap.paired, same resamples as every paired CI)."""
+    return pb.paired(a, b, mean_diff_wh, reps=BOOTSTRAP_REPS, seed=BOOTSTRAP_SEED)
 
 
 # ---------------------------------------------------------------- per-question
@@ -465,6 +507,7 @@ def cmd_rank_repeats(args):
     print("Exact-repeat relation_rank calls (strict: identical prompt earlier in the question whose reply "
           "parsed to a non-empty selection; loose: any identical earlier prompt)")
     rows = []
+    baseline_total_j = {}  # (system, dataset) -> frozen baseline trajectory GPU energy (J)
     for system, dataset, run, resdir in RUNS:
         if system not in ("PoG", "ToG", "CoR", "PoG-Rank-Cache"):
             continue
@@ -538,6 +581,7 @@ def cmd_rank_repeats(args):
                 elif sel:
                     first_ok.setdefault(prompt, (sel, s.get("response")))
         total = sum(traj.values())
+        baseline_total_j[(system, dataset)] = total
         # One CSV row per run with the same quantities the stdout line prints (unrounded).
         # Columns that do not apply to a run (repeat stats for the cache run, cache stats
         # for the baselines) are left empty, never zero.
@@ -551,7 +595,7 @@ def cmd_rank_repeats(args):
                   "identical_request_byte_identical_reply_pct",
                   "cache_lookups", "cache_hits", "cache_hit_rate_pct", "avoided_source_call_gpu_wh",
                   "avoided_source_call_pct_of_run_plus_avoided", "avoided_hits_x_mean_rank_gpu_wh",
-                  "avoided_hits_x_mean_rank_pct_of_run"):
+                  "avoided_hits_x_mean_rank_pct_of_run", "avoided_source_call_pct_of_baseline_trajectory"):
             row[k] = None
         if system == "PoG-Rank-Cache":
             mean_rank = sum(all_rank_e) / len(all_rank_e)
@@ -559,7 +603,12 @@ def cmd_rank_repeats(args):
                         "avoided_source_call_gpu_wh": hit_src_e / J_PER_WH,
                         "avoided_source_call_pct_of_run_plus_avoided": 100 * hit_src_e / (total + hit_src_e),
                         "avoided_hits_x_mean_rank_gpu_wh": hits * mean_rank / J_PER_WH,
-                        "avoided_hits_x_mean_rank_pct_of_run": 100 * hits * mean_rank / total})
+                        "avoided_hits_x_mean_rank_pct_of_run": 100 * hits * mean_rank / total,
+                        # Numerator: GPU energy of the original (source) ranking calls that the cache hits
+                        # replaced. Denominator: the frozen PoG baseline's total trajectory GPU energy.
+                        # This is the "% of baseline trajectory energy" quoted in Section 4.3.
+                        "avoided_source_call_pct_of_baseline_trajectory":
+                            100 * hit_src_e / baseline_total_j[("PoG", dataset)]})
             print(f"{system} {dataset}: lookups={lookups} hits={hits} hit_rate={100 * hits / lookups:.2f}% "
                   f"avoided(source-call energy)={hit_src_e / J_PER_WH:.2f} Wh = "
                   f"{100 * hit_src_e / (total + hit_src_e):.2f}% of (run+avoided) | "
@@ -600,6 +649,16 @@ def first_rank_state(resdir, qid):
     return steps[0].get("prompt"), parsed_selection(steps[0], with_direction=False)
 
 
+def load_energy(run):
+    """question_id -> (counter trajectory GPU J, integrated-power estimate J or nan)."""
+    out = {}
+    with open(os.path.join(ROOT, "measurement/runs", run, "trajectory_summary.csv")) as f:
+        for row in csv.DictReader(f):
+            out[row["question_id"]] = (float(row["trajectory_gpu_energy_j"]),
+                                       float(row["sampled_gpu_energy_estimate_j"] or "nan"))
+    return out
+
+
 def cmd_variant_deltas(args):
     if not os.path.exists(args.table):
         sys.exit(f"{args.table} not found; run the per-question subcommand first")
@@ -607,14 +666,6 @@ def cmd_variant_deltas(args):
     with open(args.table) as f:
         for r in csv.DictReader(f):
             table[(r["system"], r["dataset"])][r["question_id"]] = r
-
-    def load_energy(run):
-        out = {}
-        with open(os.path.join(ROOT, "measurement/runs", run, "trajectory_summary.csv")) as f:
-            for row in csv.DictReader(f):
-                out[row["question_id"]] = (float(row["trajectory_gpu_energy_j"]),
-                                           float(row["sampled_gpu_energy_estimate_j"] or "nan"))
-        return out
 
     with open(args.summary) as f:
         ops = {(o["system"], o["dataset"], o["operation_label"]): o for o in json.load(f)["operations"]}
@@ -631,13 +682,18 @@ def cmd_variant_deltas(args):
             sa = np.array([A[i][1] for i in ids])
             sb = np.array([B[i][1] for i in ids])
             ok = ~np.isnan(sa) & ~np.isnan(sb)
+            de = paired_delta_e_bootstrap(ca, cb)
             e1 = paired_ratio_bootstrap(ca, cb)
             e2 = paired_ratio_bootstrap(sa[ok], sb[ok])
-            print(f"{variant:20s} {dataset:6s} n={len(ids)} counter {e1[0]:+.1f}% [{e1[1]:+.1f},{e1[2]:+.1f}] | "
-                  f"integrated-power {e2[0]:+.1f}% [{e2[1]:+.1f},{e2[2]:+.1f}] | counter/integrated "
+            print(f"{variant:20s} {dataset:6s} n={len(ids)} dE {de[0]:+.4f} Wh/q [{de[1]:+.4f},{de[2]:+.4f}] | "
+                  f"counter change {e1[0]:+.1f}% [{e1[1]:+.1f},{e1[2]:+.1f}] | "
+                  f"integrated-power change {e2[0]:+.1f}% [{e2[1]:+.1f},{e2[2]:+.1f}] | counter/integrated "
                   f"base {ca.sum() / sa[ok].sum():.4f} variant {cb.sum() / sb[ok].sum():.4f}")
+            # delta_e_*: ΔE = intervention - baseline mean trajectory GPU Wh/question (paired CI).
+            # wh_per_q_pct*: descriptive percentage change of the means, not ΔE.
             row = {"variant": variant, "dataset": dataset, "baseline": base, "n": len(ids),
                    "wh_per_q_base": float(ca.mean() / J_PER_WH), "wh_per_q_variant": float(cb.mean() / J_PER_WH),
+                   "delta_e_wh_per_q": de[0], "delta_e_ci_low": de[1], "delta_e_ci_high": de[2],
                    "wh_per_q_pct": e1[0], "wh_per_q_pct_ci_low": e1[1], "wh_per_q_pct_ci_high": e1[2],
                    "wh_per_q_integrated_pct": e2[0], "wh_per_q_integrated_pct_ci_low": e2[1],
                    "wh_per_q_integrated_pct_ci_high": e2[2]}
@@ -651,6 +707,8 @@ def cmd_variant_deltas(args):
                 name = "iterations" if col == "max_iteration" else col
                 row[f"{name}_per_q_base"], row[f"{name}_per_q_variant"] = float(a.mean()), float(b.mean())
                 row[f"{name}_per_q_pct"] = (b.mean() / a.mean() - 1) * 100
+                if col == "rank_calls":
+                    d_rank = np.sort(b - a)[::-1]
                 print(f"     {col:20s} {a.mean():9.3f} -> {b.mean():9.3f} ({(b.mean() / a.mean() - 1) * 100:+.1f}%)")
             f1a = np.array([float(PA[i]["f1"]) for i in ids])
             f1b = np.array([float(PB[i]["f1"]) for i in ids])
@@ -702,9 +760,54 @@ def cmd_variant_deltas(args):
                 root_reference[dataset] = row["root_same_ordered_pct"]
             row["root_same_ordered_reference_pct"] = root_reference[dataset]
             row["root_reference_source"] = "PoG-Rank-Cache vs PoG (unchanged PoG ranking prompt)"
+            # Descriptive: concentration of the change in relation_rank call counts (paired per question).
+            # rank_calls_added_top5_questions = sum of the five largest per-question increases.
+            row["rank_calls_added_net"] = float(d_rank.sum())
+            row["rank_calls_added_top5_questions"] = float(d_rank[:5].sum())
             out_rows.append(row)
             sys.stdout.flush()
     write_rows(os.path.join(args.out, "variant_deltas.csv"), out_rows)
+
+
+# ---------------------------------------------------------------- energy tests
+
+ENERGY_TEST_ALPHA = 0.05
+EXPECTED_N = {"webqsp": 1639, "cwq": 3520}
+
+
+def cmd_energy_tests(args):
+    """One-sided paired energy-reduction test for each of the six intervention-dataset comparisons."""
+    rows = []
+    for variant in ("PoG-Rank-Score-Stop", "CoR-Rank-Compact", "PoG-Rank-Cache"):
+        for dataset in ("webqsp", "cwq"):
+            base = BASELINE_OF[variant]
+            A = load_energy(run_entry(base, dataset)[2])
+            B = load_energy(run_entry(variant, dataset)[2])
+            if set(A) != set(B) or len(A) != EXPECTED_N[dataset]:
+                sys.exit(f"{variant} vs {base} {dataset}: question sets differ or n != {EXPECTED_N[dataset]} "
+                         f"(baseline {len(A)}, intervention {len(B)}, shared {len(set(A) & set(B))})")
+            ids = sorted(A)
+            a = np.array([A[i][0] for i in ids])
+            b = np.array([B[i][0] for i in ids])
+            if not (np.isfinite(a).all() and np.isfinite(b).all()):
+                sys.exit(f"{variant} vs {base} {dataset}: missing trajectory energy")
+            est, lo, hi = paired_delta_e_bootstrap(a, b)
+            pct, pct_lo, pct_hi = paired_ratio_bootstrap(a, b)
+            _, p = pb.paired_reduction_test(a, b, reps=BOOTSTRAP_REPS, seed=BOOTSTRAP_SEED)
+            if np.sign(est) != np.sign(pct):
+                sys.exit(f"{variant} vs {base} {dataset}: dE and percentage change disagree in sign")
+            r = {"intervention": variant, "baseline": base, "dataset": dataset, "n": len(ids),
+                 "wh_per_q_base": float(a.mean() / J_PER_WH), "wh_per_q_intervention": float(b.mean() / J_PER_WH),
+                 "delta_e_wh_per_q": est, "delta_e_ci95_low": lo, "delta_e_ci95_high": hi,
+                 "p_one_sided": p, "alpha": ENERGY_TEST_ALPHA, "reject_h0": p <= ENERGY_TEST_ALPHA,
+                 "energy_pct_change": pct, "energy_pct_change_ci95_low": pct_lo,
+                 "energy_pct_change_ci95_high": pct_hi,
+                 "bootstrap_resamples": BOOTSTRAP_REPS, "bootstrap_seed": BOOTSTRAP_SEED}
+            rows.append(r)
+            print(f"{variant:20s} {dataset:6s} n={r['n']} dE {est:+.4f} Wh/q [{lo:+.4f}, {hi:+.4f}] "
+                  f"p={p:.4f} {'reject H0' if r['reject_h0'] else 'retain H0'} "
+                  f"(descriptive change {pct:+.2f}% [{pct_lo:+.2f}, {pct_hi:+.2f}])")
+    write_rows(os.path.join(args.out, "energy_reduction_tests.csv"), rows)
 
 
 # ---------------------------------------------------------------- paper numbers
@@ -715,19 +818,20 @@ COR_STATE_CAP = 15  # CoR DFS-state bins: exact counts 2..14, then a pooled 15+ 
 
 
 def paired_bootstrap(a, b, stat):
-    """stat(a, b) with a paired percentile bootstrap over questions (seed 20261025)."""
-    rng = np.random.default_rng(BOOTSTRAP_SEED)
-    idx = rng.integers(0, len(a), size=(BOOTSTRAP_REPS, len(a)))
-    draws = stat(a[idx], b[idx], 1)
-    return float(stat(a, b, None)), float(np.percentile(draws, 2.5)), float(np.percentile(draws, 97.5))
+    """stat(a, b) with a paired percentile bootstrap over questions (paper_bootstrap.paired).
+
+    stat is vectorised: arrays of shape (k, n) -> k values."""
+    return pb.paired(a, b, stat, reps=BOOTSTRAP_REPS, seed=BOOTSTRAP_SEED)
 
 
-def mean_ratio(a, b, ax):
-    return b.mean(axis=ax) / a.mean(axis=ax)
+def mean_ratio(a, b):
+    """mean(b) / mean(a), the reported energy ratio."""
+    return pb.mean_ratio(a, b)
 
 
-def mean_diff_pts(a, b, ax):
-    return 100 * (b.mean(axis=ax) - a.mean(axis=ax))
+def mean_diff_pts(a, b):
+    """100 x (mean(b) - mean(a)): F1 difference in points."""
+    return 100 * pb.mean_diff(a, b)
 
 
 def write_rows(path, rows):
@@ -759,7 +863,7 @@ def cmd_paper_numbers(args):
     with open(args.summary) as f:
         summary = {(s["system"], s["dataset"]): s for s in json.load(f)["runs"]}
     sys.path.insert(0, HERE)
-    import thesis_figures  # the canonical Table 1 per-system bootstrap (seed 20260922)
+    import thesis_figures  # Table 1 per-system marginal bootstrap (paper_bootstrap convention)
 
     # Per-system baseline rows (Table 1) and paired cross-system comparisons (Section 4.1).
     systems, pairs = [], []
@@ -889,14 +993,11 @@ def cmd_paper_numbers(args):
 # ---------------------------------------------------------------- compact mediation
 
 def bootstrap_mean(v):
-    """Mean of v with a percentile bootstrap CI over questions."""
-    rng = np.random.default_rng(BOOTSTRAP_SEED)
+    """Mean of v (paired per-question deltas) with a percentile bootstrap CI over questions."""
     v = np.asarray(v, float)
     if len(v) == 0:
         return float("nan"), float("nan"), float("nan")
-    idx = rng.integers(0, len(v), size=(BOOTSTRAP_REPS, len(v)))
-    m = v[idx].mean(1)
-    return float(v.mean()), float(np.percentile(m, 2.5)), float(np.percentile(m, 97.5))
+    return pb.one_sample(v, pb.mean, reps=BOOTSTRAP_REPS, seed=BOOTSTRAP_SEED)
 
 
 def cmd_compact_mediation(args):
@@ -1017,6 +1118,90 @@ def cmd_compact_mediation(args):
     write_rows(os.path.join(args.out, "compact_mediation_strata.csv"), strata_rows)
 
 
+# ---------------------------------------------------------------- hypothesis tests
+
+def _depth_groups(system, dataset):
+    """Scoreable questions of a frozen baseline run split into deepest-observed vs shallower
+    (CoR depth-0 fallback-only exits excluded), as 0/1 fully-correct indicators."""
+    import correctness_coverage_analysis as cca
+    entry = next(r for r in cca.RUNS if r[0] == system and r[1] == dataset)
+    rows = [r for r in cca.load_run(*entry) if not r["empty_gold"]]
+    if system == "CoR":
+        rows = [r for r in rows if r["max_depth"] >= 1]
+    deepest = max(r["max_depth"] for r in rows)
+    fc = lambda g: np.array([1.0 if r["f1"] == 1.0 else 0.0 for r in g])
+    return (deepest, fc([r for r in rows if r["max_depth"] < deepest]),
+            fc([r for r in rows if r["max_depth"] == deepest]))
+
+
+def cmd_hypothesis_tests(args):
+    """Two-sided unadjusted studentized-bootstrap tests for the Section 4.1, 4.3 and 4.4 claims."""
+    table = load_table(args.table)
+    existing = {(r["dataset"], r["comparison"]): r
+                for r in csv.DictReader(open(os.path.join(args.out, "cross_system_comparisons.csv")))}
+    common = {"bootstrap_resamples": BOOTSTRAP_REPS, "bootstrap_seed": BOOTSTRAP_SEED, "adjustment": "none"}
+    rows = []
+    for ds in DATASETS:
+        for a_sys, b_sys in (("PoG", "ToG"), ("CoR", "ToG"), ("PoG", "CoR")):
+            ids = sorted(set(table[(a_sys, ds)]) & set(table[(b_sys, ds)]))
+            A = [table[(a_sys, ds)][i] for i in ids]
+            B = [table[(b_sys, ds)][i] for i in ids]
+            ex = existing[(ds, f"{b_sys}/{a_sys}")]
+            for metric, name, stat, unit, key in (
+                    ("trajectory_gpu_wh", "mean trajectory GPU energy", mean_ratio, "ratio", ("energy_ratio", "energy_ratio_ci_low", "energy_ratio_ci_high")),
+                    ("f1", "mean F1", mean_diff_pts, "pts", ("f1_diff_pts", "f1_diff_ci_low", "f1_diff_ci_high"))):
+                a, b = col(A, metric), col(B, metric)
+                est, lo, hi = paired_bootstrap(a, b, stat)
+                old = [float(ex[k]) for k in key]
+                if not np.allclose([est, lo, hi], old, rtol=1e-4, atol=1e-6):
+                    sys.exit(f"{ds} {b_sys}/{a_sys} {metric}: estimate/CI differ from cross_system_comparisons.csv")
+                t, p = pb.paired_mean_test(a, b, reps=BOOTSTRAP_REPS, seed=BOOTSTRAP_SEED)
+                rows.append({"section": "4.1", "dataset": ds, "comparison": f"{b_sys} vs {a_sys}",
+                             "metric": name, "design": "paired", "effect": f"{b_sys}/{a_sys} {unit}",
+                             "n": len(ids), "estimate": est, "ci_low": lo, "ci_high": hi,
+                             "t_observed": t, "p_two_sided": p, **common})
+    for system in BASELINES:
+        deepest, shallow, deep = _depth_groups(system, "webqsp")
+        est = 100 * (deep.mean() - shallow.mean())
+        r = pb.two_sample({"x": shallow}, {"x": deep}, {"fc": (lambda x: x.mean(axis=-1), ("x",))},
+                          reps=BOOTSTRAP_REPS, seed=BOOTSTRAP_SEED)["fc"]
+        t, p = pb.two_sample_mean_test(shallow, deep, reps=BOOTSTRAP_REPS, seed=BOOTSTRAP_SEED)
+        rows.append({"section": "4.3", "dataset": "webqsp", "comparison": f"{system} depth {deepest} vs shallower",
+                     "metric": "fully-correct rate", "design": "two-sample", "effect": "deepest - shallower pts",
+                     "n": f"{len(deep)}/{len(shallow)}", "estimate": est, "ci_low": 100 * r[0], "ci_high": 100 * r[1],
+                     "t_observed": t, "p_two_sided": p, **common})
+    # Section 4.4 / Figure 4: not-fully-correct vs fully-correct mean trajectory GPU energy, using
+    # correctness_coverage_analysis's groups (empty-gold questions excluded) and its published summary.
+    import correctness_coverage_analysis as cca
+    summ = {(r["dataset"], r["system"]): r for r in csv.DictReader(open(
+        os.path.join(ROOT, "results/tables/correctness_coverage/correctness_energy_summary.csv")))
+        if r["stratum"] == "all_scoreable"}
+    for ds in DATASETS:
+        for system in BASELINES:
+            run = next(r for r in cca.RUNS if r[0] == system and r[1] == ds)
+            scoreable = [r for r in cca.load_run(*run) if r["group"] != cca.EMPTY]
+            fc = np.array([r["gpu_j"] for r in scoreable if r["group"] == cca.FC]) / cca.J_PER_WH
+            nfc = np.array([r["gpu_j"] for r in scoreable if r["group"] == cca.NFC]) / cca.J_PER_WH
+            ratio = pb.two_sample({"x": fc}, {"x": nfc}, {"m": (lambda x: x.mean(axis=-1), ("x",))},
+                                  reps=BOOTSTRAP_REPS, seed=BOOTSTRAP_SEED)["m"]
+            est = nfc.mean() / fc.mean()
+            ex = summ[(ds, system)]
+            old = [float(ex[k]) for k in ("mean_ratio_nfc_over_fc", "ratio_ci_low", "ratio_ci_high")]
+            if (len(fc), len(nfc)) != (int(ex["n_fully_correct"]), int(ex["n_not_fully_correct"])) \
+                    or not np.allclose([est, ratio[2], ratio[3]], old, rtol=1e-4, atol=1e-6):
+                sys.exit(f"{ds} {system}: Figure 4 ratio/CI/group sizes differ from correctness_energy_summary.csv")
+            t, p = pb.two_sample_mean_test(fc, nfc, reps=BOOTSTRAP_REPS, seed=BOOTSTRAP_SEED)
+            rows.append({"section": "4.4", "dataset": ds, "comparison": f"{system} not fully correct vs fully correct",
+                         "metric": "mean trajectory GPU energy", "design": "two-sample", "effect": "NFC/FC ratio",
+                         "n": f"{len(nfc)}/{len(fc)}", "estimate": est, "ci_low": ratio[2], "ci_high": ratio[3],
+                         "t_observed": t, "p_two_sided": p, **common})
+    for r in rows:
+        print(f"{r['section']} {r['dataset']:6s} {r['comparison']:24s} {r['metric']:28s} n={r['n']!s:10s} "
+              f"{r['estimate']:+9.3f} [{r['ci_low']:+8.3f}, {r['ci_high']:+8.3f}] t={r['t_observed']:+7.2f} "
+              f"p={r['p_two_sided']:.3g}")
+    write_rows(os.path.join(args.out, "hypothesis_tests.csv"), rows)
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     sub = ap.add_subparsers(dest="cmd", required=True)
@@ -1031,6 +1216,9 @@ def main():
     p.add_argument("--summary", default=os.path.join(ROOT, "results/analysis/c2_paper/run_summary.json"))
     p.add_argument("--out", default=os.path.join(ROOT, "results/analysis/c2_paper"))
     p.set_defaults(func=cmd_variant_deltas)
+    p = sub.add_parser("energy-tests")
+    p.add_argument("--out", default=os.path.join(ROOT, "results/analysis/c2_paper"))
+    p.set_defaults(func=cmd_energy_tests)
     p = sub.add_parser("paper-numbers")
     p.add_argument("--table", default=os.path.join(ROOT, "results/analysis/c2_paper/per_question.csv"))
     p.add_argument("--summary", default=os.path.join(ROOT, "results/analysis/c2_paper/run_summary.json"))
@@ -1040,6 +1228,10 @@ def main():
     p.add_argument("--table", default=os.path.join(ROOT, "results/analysis/c2_paper/per_question.csv"))
     p.add_argument("--out", default=os.path.join(ROOT, "results/analysis/c2_paper"))
     p.set_defaults(func=cmd_compact_mediation)
+    p = sub.add_parser("hypothesis-tests")
+    p.add_argument("--table", default=os.path.join(ROOT, "results/analysis/c2_paper/per_question.csv"))
+    p.add_argument("--out", default=os.path.join(ROOT, "results/analysis/c2_paper"))
+    p.set_defaults(func=cmd_hypothesis_tests)
     args = ap.parse_args()
     args.func(args)
 

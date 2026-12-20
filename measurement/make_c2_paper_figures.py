@@ -6,13 +6,13 @@
     python measurement/c2_paper_analysis.py compact-mediation
     python measurement/make_c2_paper_figures.py [--analysis results/analysis/c2_paper]
         [--out-figures results/figures/c2_paper] [--out-tables results/tables/c2_paper]
+        [--only fig1 fig2 fig3 fig4 figA1 table1 table2]
 
 Inputs (all under --analysis, all written by measurement/c2_paper_analysis.py):
     run_summary.json            per-operation GPU energy (Figure 2)
     baseline_systems.csv        Table 1, Figure 1
     cross_system_comparisons.csv  Table 1 Pareto column, Figure 1 frontier
-    trajectory_growth.csv       Figure 3
-    trajectory_growth_models.json  Figure 3 linear fit
+    trajectory_growth.csv       Figure 3 (descriptive: medians/IQR only, no fitted lines)
     variant_deltas.csv          Table 2, Figure 4
     compact_mediation_strata.csv  appendix Figure A1
 
@@ -74,9 +74,10 @@ OP_GROUPS = [
     ("Reverse retrieval", "#e87ba4", {"llm:reverse_retrieval_decision", "llm:reverse_entity_select"}),
     ("Other", OTHER_GREY, {"llm:answer_filter", "llm:direct_answer"}),  # + kg:* and embedding:*
 ]
-DARK_TEXT_FILLS = {"#e87ba4", "#1baf7a", "#eda100", OTHER_GREY}  # light fills: label them in dark ink
+DARK_TEXT_FILLS = {"#e87ba4", "#eda100", OTHER_GREY}  # light fills: label them in dark ink (green Reasoning: white)
 
 PROBES = [("PoG-Rank-Score-Stop", "Score-Stop", "PoG"), ("CoR-Rank-Compact", "Rank-Compact", "CoR")]
+OUTPUTS = ("fig1", "fig2", "fig3", "fig4", "figA1", "table1", "table2")
 
 
 def style():
@@ -137,7 +138,7 @@ def fig1(base, pairs, out):
             ax.errorbar(x, y, xerr=[[x - f(r, "f1_ci_low")], [f(r, "f1_ci_high") - x]],
                         yerr=[[y - f(r, "gpu_wh_ci_low")], [f(r, "gpu_wh_ci_high") - y]], fmt="none",
                         ecolor=SYS_COLOR[s], elinewidth=0.9, capsize=1.8, zorder=2)
-            ax.plot(x, y, marker="o", ms=6.5, mfc=SYS_COLOR[s], mec=SYS_COLOR[s], mew=1.4, ls="none", zorder=3)
+            ax.plot(x, y, marker="o", ms=1.8, mfc=SYS_COLOR[s], mec=SYS_COLOR[s], mew=1.4, ls="none", zorder=3)
             if on:
                 # PoG sits just left of CoR on CWQ: PoG labelled below-left, CoR above-right.
                 left = s == "PoG"
@@ -219,9 +220,9 @@ CURVE_LABEL_OFFSET = {("CoR", "cwq"): (-8, 6), ("CoR", "webqsp"): (6, -30),
                       ("ToG", "cwq"): (-7, 0), ("ToG", "webqsp"): (-7, 0)}
 
 
-def fig3(growth, models, out):
-    cols = ("CoR", "PoG", "ToG")
-    fig, axes = plt.subplots(1, 3, figsize=(FULL_W, 2.5), sharey=True, gridspec_kw={"width_ratios": [1.8, 1, 1]})
+def fig3(growth, out):
+    cols = ("PoG", "ToG", "CoR")
+    fig, axes = plt.subplots(1, 3, figsize=(FULL_W, 2.5), sharey=True, gridspec_kw={"width_ratios": [1, 1, 1.8]})
     for j, s in enumerate(cols):
         top = axes[j]
         for ds in DATASETS:
@@ -231,25 +232,17 @@ def fig3(growth, models, out):
             med = [f(r, "median_wh") for r in rows]
             lo = [m - f(r, "p25_wh") for m, r in zip(med, rows)]
             hi = [f(r, "p75_wh") - m for m, r in zip(med, rows)]
-            n = [int(r["n"]) for r in rows]
             off = -0.08 if ds == "webqsp" else 0.08
             xo = [v + off for v in x]
             top.errorbar(xo, med, yerr=[lo, hi], fmt="none", ecolor=SYS_COLOR[s], elinewidth=0.8, capsize=1.5,
                          alpha=0.8)
             top.plot(xo, med, color=SYS_COLOR[s], ls=DS_LINE[ds], lw=1.2)
-            for xi, mi, ni in zip(xo, med, n):
-                top.plot(xi, mi, marker=DS_MARKER[ds], ms=4.2, ls="none", mec=SYS_COLOR[s], mew=1.0,
-                         mfc=SYS_COLOR[s] if ni >= 30 else "white")
+            for xi, mi in zip(xo, med):
+                top.plot(xi, mi, marker=DS_MARKER[ds], ms=2.0, ls="none", mec=SYS_COLOR[s], mew=1.0,
+                         mfc=SYS_COLOR[s])
             top.annotate(DS_NAME[ds], (xo[-1], med[-1]), xytext=CURVE_LABEL_OFFSET[(s, ds)],
                          textcoords="offset points", fontsize=7.5, color=INK, ha="right", va="center")
-            if s == "CoR":
-                m = models[f"CoR/{ds}"]["linear"]
-                fx = [2, 14]
-                top.plot(fx, [m["intercept_wh"] + m["slope_wh_per_iteration"] * v for v in fx], color=INK2,
-                         lw=0.7, ls=DS_LINE[ds], zorder=1)
-                top.text(0.03, 0.96 - 0.1 * DATASETS.index(ds),
-                         f"{DS_NAME[ds]}: {m['slope_wh_per_iteration']:.3f} Wh/state, R² = {m['r2']:.2f}",
-                         fontsize=6.5, color=INK2, va="top", ha="left", transform=top.transAxes)
+        # Descriptive only: no fitted lines for any system (search units differ across paradigms).
         if s == "CoR":
             ticks = list(range(2, 16))
             top.set_xticks(ticks, [str(t) if t < 15 else "15+" for t in ticks])
@@ -473,8 +466,10 @@ def table2(deltas, out):
             "Δ iterations/q %": pm(f(r, "iterations_per_q_pct")),
             "Iteration unit": "DFS states" if compact else "planning + depth rounds",
             "Δ input tok/q %": pm(f(r, "input_tokens_per_q_pct")),
-            "Δ GPU Wh/q %": pm(f(r, "wh_per_q_pct")),
-            "Δ GPU Wh/q 95% CI": f"[{pm(f(r, 'wh_per_q_pct_ci_low'))}, {pm(f(r, 'wh_per_q_pct_ci_high'))}]",
+            "ΔE GPU Wh/q": pm(f(r, "delta_e_wh_per_q"), 4),
+            "ΔE 95% CI": f"[{pm(f(r, 'delta_e_ci_low'), 4)}, {pm(f(r, 'delta_e_ci_high'), 4)}]",
+            "GPU Wh/q change %": pm(f(r, "wh_per_q_pct")),
+            "GPU Wh/q change 95% CI": f"[{pm(f(r, 'wh_per_q_pct_ci_low'))}, {pm(f(r, 'wh_per_q_pct_ci_high'))}]",
             "Δ F1 pts": pm(f(r, "f1_diff_pts"), 2),
             "Δ F1 95% CI": f"[{pm(f(r, 'f1_diff_ci_low'), 2)}, {pm(f(r, 'f1_diff_ci_high'), 2)}]",
         })
@@ -482,14 +477,14 @@ def table2(deltas, out):
         w = csv.DictWriter(fh, fieldnames=list(rows[0]), lineterminator="\n")
         w.writeheader()
         w.writerows(rows)
-    tex = [r"\begin{tabular}{l rrr rrrrrrr rr}", r"\toprule",
+    tex = [r"\begin{tabular}{l rrr rrrrrrr rrr}", r"\toprule",
            r" & \multicolumn{3}{c}{Local (ranking call)} & \multicolumn{7}{c}{Behaviour} & "
-           r"\multicolumn{2}{c}{Trajectory} \\",
-           r"\cmidrule(lr){2-4}\cmidrule(lr){5-11}\cmidrule(lr){12-13}",
+           r"\multicolumn{3}{c}{Trajectory} \\",
+           r"\cmidrule(lr){2-4}\cmidrule(lr){5-11}\cmidrule(lr){12-14}",
            r"Probe & $\Delta$out tok & $\Delta$Wh & $\Delta$time & Same root & Ref. & Kept & "
-           r"$\Delta$rank & $\Delta$reason & $\Delta$iter. & $\Delta$in tok & $\Delta$GPU Wh/q [95\% CI] & "
-           r"$\Delta$F1 [95\% CI] \\",
-           r" & \% & \% & \% & \% & \% & rel. & \% & \% & \% & \% & \% & pts \\", r"\midrule"]
+           r"$\Delta$rank & $\Delta$reason & $\Delta$iter. & $\Delta$in tok & $\Delta_E$ [95\% CI] & "
+           r"Change [95\% CI] & $\Delta_{F_1}$ [95\% CI] \\",
+           r" & \% & \% & \% & \% & \% & rel. & \% & \% & \% & \% & Wh/q & \% & pts \\", r"\midrule"]
     for i, r in enumerate(rows):
         if i == 2:
             tex.append(r"\midrule")
@@ -497,14 +492,17 @@ def table2(deltas, out):
             r["Probe"].replace("·", "--"), r["Δ out tok/call %"], r["Δ rank Wh/call %"], r["Δ runtime/call %"],
             r["Root same selection %"], r["Reference %"], r["Root kept relations"].replace("→", r"$\to$"),
             r["Δ rank calls/q %"], r["Δ reason calls/q %"], r["Δ iterations/q %"], r["Δ input tok/q %"],
-            f"{r['Δ GPU Wh/q %']} {r['Δ GPU Wh/q 95% CI']}", f"{r['Δ F1 pts']} {r['Δ F1 95% CI']}"])
+            f"{r['ΔE GPU Wh/q']} {r['ΔE 95% CI']}",
+            f"{r['GPU Wh/q change %']} {r['GPU Wh/q change 95% CI']}", f"{r['Δ F1 pts']} {r['Δ F1 95% CI']}"])
             .replace("%", r"\%") + r" \\")
     tex += [r"\bottomrule", r"\end{tabular}"]
     with open(os.path.join(out, "table2_interventions.tex"), "w") as fh:
         fh.write("% Generated by measurement/make_c2_paper_figures.py from results/analysis/c2_paper/"
                  "variant_deltas.csv. Do not edit by hand.\n"
                  "% Iterations: planning + depth rounds for Score-Stop (PoG), DFS states for Rank-Compact (CoR).\n"
-                 "% Ref.: root agreement between two runs of PoG's unchanged ranking prompt (no CoR reference).\n")
+                 "% Ref.: root agreement between two runs of PoG's unchanged ranking prompt (no CoR reference).\n"
+                 "% Delta_E, Delta_F1: intervention minus baseline mean (Wh/question; F1 points). "
+                 "Change: descriptive percentage change of mean GPU Wh/question, not Delta_E.\n")
         fh.write("\n".join(tex) + "\n")
     print(f"  -> {os.path.relpath(os.path.join(out, 'table2_interventions'), ROOT)}.{{csv,tex}}")
 
@@ -514,27 +512,43 @@ def main():
     ap.add_argument("--analysis", default=os.path.join(ROOT, "results/analysis/c2_paper"))
     ap.add_argument("--out-figures", default=os.path.join(ROOT, "results/figures/c2_paper"))
     ap.add_argument("--out-tables", default=os.path.join(ROOT, "results/tables/c2_paper"))
+    ap.add_argument("--only", nargs="+", choices=OUTPUTS, default=list(OUTPUTS),
+                    help="write only these outputs (default: all)")
     args = ap.parse_args()
     os.makedirs(args.out_figures, exist_ok=True)
     os.makedirs(args.out_tables, exist_ok=True)
     a = args.analysis
-    with open(os.path.join(a, "run_summary.json")) as fh:
-        summary = json.load(fh)
-    with open(os.path.join(a, "trajectory_growth_models.json")) as fh:
-        models = json.load(fh)
-    base = read_csv(os.path.join(a, "baseline_systems.csv"))
-    pairs = read_csv(os.path.join(a, "cross_system_comparisons.csv"))
-    growth = read_csv(os.path.join(a, "trajectory_growth.csv"))
-    deltas = read_csv(os.path.join(a, "variant_deltas.csv"))
-    strata = read_csv(os.path.join(a, "compact_mediation_strata.csv"))
+
+    def need(*names):
+        return any(n in args.only for n in names)
+
+    if need("fig2"):
+        with open(os.path.join(a, "run_summary.json")) as fh:
+            summary = json.load(fh)
+    if need("fig1", "table1"):
+        base = read_csv(os.path.join(a, "baseline_systems.csv"))
+        pairs = read_csv(os.path.join(a, "cross_system_comparisons.csv"))
+    if need("fig3"):
+        growth = read_csv(os.path.join(a, "trajectory_growth.csv"))
+    if need("fig4", "table2"):
+        deltas = read_csv(os.path.join(a, "variant_deltas.csv"))
+    if need("figA1"):
+        strata = read_csv(os.path.join(a, "compact_mediation_strata.csv"))
     style()
-    fig1(base, pairs, args.out_figures)
-    fig2(summary, args.out_figures)
-    fig3(growth, models, args.out_figures)
-    fig4(deltas, args.out_figures)
-    figA1(strata, args.out_figures)
-    table1(base, args.out_tables)
-    table2(deltas, args.out_tables)
+    if need("fig1"):
+        fig1(base, pairs, args.out_figures)
+    if need("fig2"):
+        fig2(summary, args.out_figures)
+    if need("fig3"):
+        fig3(growth, args.out_figures)
+    if need("fig4"):
+        fig4(deltas, args.out_figures)
+    if need("figA1"):
+        figA1(strata, args.out_figures)
+    if need("table1"):
+        table1(base, args.out_tables)
+    if need("table2"):
+        table2(deltas, args.out_tables)
 
 
 if __name__ == "__main__":

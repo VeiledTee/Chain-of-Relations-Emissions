@@ -1,7 +1,7 @@
 """Correctness vs trajectory energy, fallback cost, graph coverage and root candidates.
 
 Analysis-only re-audit (2026-11-04) of the older correctness-energy tables
-(`measurement/correctness_energy.py`, `results/tables/cross_dataset/
+(`measurement/correctness_energy.py`, removed from this release; `results/tables/cross_dataset/
 cross_dataset_correctness_energy.csv`) on the six frozen C2 baselines that the
 paper uses (`c2_paper_analysis.RUNS[:6]`), plus the gold-entity graph-coverage
 diagnostic and the root candidate-generation oracle.
@@ -55,8 +55,9 @@ Fallback    a question with an event whose meta.fallback is true (always an
             fig4 definition). Trajectory basis: 1 - fallback-call J / trajectory J
             (an upper bound; unattributed gap energy cannot be ordered).
 Bootstrap   two-sample percentile bootstrap over questions: each group resampled
-            with replacement independently, 10,000 resamples, numpy
-            default_rng(20261104), 2.5 / 97.5 percentiles. A difference is
+            with replacement independently, 100,000 resamples, numpy
+            default_rng(42), 2.5 / 97.5 percentiles (measurement/
+            paper_bootstrap.py, the paper's one convention). A difference is
             called resolved only if its CI excludes 0 (ratio CI excludes 1).
 Root oracle a gold relation = any `ns:<relation>` token of the dataset's stored
             gold SPARQL (WebQSP: Parses[0], the only query in webqsp.json).
@@ -84,11 +85,12 @@ sys.path.insert(0, ROOT)
 sys.path.insert(0, HERE)
 
 import export_outcomes  # noqa: E402
+import paper_bootstrap as pb  # noqa: E402
 
 J_PER_WH = 3600.0
-SEED = 20261104
-REPS = 10_000
-CHUNK = 1_000
+SEED = pb.SEED
+REPS = pb.N_RESAMPLES
+CHUNK = pb.CHUNK
 
 #: The six frozen C2 baselines (same entries as c2_paper_analysis.RUNS[:6]).
 RUNS = [
@@ -130,22 +132,9 @@ def bootstrap_two_sample(a, b, stat, reps=REPS, seed=SEED):
 	"""
 	a = a if isinstance(a, tuple) else (a,)
 	b = b if isinstance(b, tuple) else (b,)
-	rng = np.random.default_rng(seed)
-	na, nb = len(a[0]), len(b[0])
-	diffs, ratios = [], []
-	done = 0
-	while done < reps:
-		k = min(CHUNK, reps - done)
-		ia = rng.integers(0, na, size=(k, na))
-		ib = rng.integers(0, nb, size=(k, nb))
-		sa = stat(*(x[ia] for x in a))
-		sb = stat(*(x[ib] for x in b))
-		diffs.append(sb - sa)
-		ratios.append(sb / sa)
-		done += k
-	d, r = np.concatenate(diffs), np.concatenate(ratios)
-	return (float(np.percentile(d, 2.5)), float(np.percentile(d, 97.5)),
-	        float(np.percentile(r, 2.5)), float(np.percentile(r, 97.5)))
+	cols = tuple(f"c{i}" for i in range(len(a)))
+	out = pb.two_sample(dict(zip(cols, a)), dict(zip(cols, b)), {"s": (stat, cols)}, reps=reps, seed=seed)
+	return out["s"]
 
 
 def mean_stat(x):
@@ -689,7 +678,7 @@ def mechanisms(out_dir):
 #
 # Fully correct (F1 = 1) / partially correct (0 < F1 < 1) / zero-F1 (F1 = 0),
 # empty-gold questions kept apart exactly as in the binary analysis. Supersedes
-# the older uncorrected three-way table (measurement/correctness_energy.py,
+# the older uncorrected three-way table (measurement/correctness_energy.py, removed from this release;
 # results/tables/{webqsp,cwq}/all_systems/correctness_threeway.csv), which put
 # the 11 empty-gold WebQSP questions into the outcome groups and had no CIs.
 
@@ -758,44 +747,15 @@ def bootstrap_many(a, b, stats, reps=REPS, seed=SEED):
 	0. Draws are identical to bootstrap_two_sample with the same seed and group
 	sizes, so every statistic here sees the same resampled questions.
 	"""
-	rng = np.random.default_rng(seed)
-	na, nb = len(next(iter(a.values()))), len(next(iter(b.values())))
-	acc = {k: ([], []) for k in stats}
-	done = 0
-	while done < reps:
-		k = min(CHUNK, reps - done)
-		ia = rng.integers(0, na, size=(k, na))
-		ib = rng.integers(0, nb, size=(k, nb))
-		for name, (fn, cols) in stats.items():
-			sa = fn(*(a[c][ia] for c in cols))
-			sb = fn(*(b[c][ib] for c in cols))
-			acc[name][0].append(sb - sa)
-			with np.errstate(divide="ignore", invalid="ignore"):
-				acc[name][1].append(sb / sa)
-		done += k
-	out = {}
-	for name, (d, r) in acc.items():
-		d, r = np.concatenate(d), np.concatenate(r)
-		ok = np.isfinite(r).all()
-		out[name] = (float(np.percentile(d, 2.5)), float(np.percentile(d, 97.5)),
-		             float(np.percentile(r, 2.5)) if ok else None, float(np.percentile(r, 97.5)) if ok else None)
-	return out
+	return pb.two_sample(a, b, stats, reps=reps, seed=seed)
 
 
 def one_sample_ci(x, reps=REPS, seed=SEED):
-	"""Percentile 95% CIs of the mean and the median of one group."""
-	rng = np.random.default_rng(seed)
-	means, meds = [], []
-	done = 0
-	while done < reps:
-		k = min(CHUNK, reps - done)
-		s = x[rng.integers(0, len(x), size=(k, len(x)))]
-		means.append(s.mean(1))
-		meds.append(np.median(s, 1))
-		done += k
-	m, d = np.concatenate(means), np.concatenate(meds)
-	return (float(np.percentile(m, 2.5)), float(np.percentile(m, 97.5)),
-	        float(np.percentile(d, 2.5)), float(np.percentile(d, 97.5)))
+	"""Percentile 95% CIs of the mean and the median of one group (same resamples:
+	both calls use the same seed, hence the same question indices)."""
+	_, lo, hi = pb.one_sample(x, pb.mean, reps=reps, seed=seed)
+	_, mlo, mhi = pb.one_sample(x, pb.median, reps=reps, seed=seed)
+	return lo, hi, mlo, mhi
 
 
 def columns(rows):
@@ -949,22 +909,16 @@ def spearman_rows(x, y):
 def spearman_ci(f1, energy, reps=REPS, seed=SEED):
 	"""Spearman rho of per-question F1 vs energy and its percentile bootstrap CI.
 
-	Questions are resampled jointly (the pair stays together), 10,000 resamples.
-	Resamples where either variable is constant (rho undefined) are dropped and
-	counted.
+	Questions are resampled jointly (the pair stays together; paper_bootstrap
+	one-sample design over aligned columns). Resamples where either variable is
+	constant (rho undefined) are dropped and counted.
 	"""
 	rho = float(spearman_rows(f1[None, :], energy[None, :])[0])
-	rng = np.random.default_rng(seed)
-	vals, done = [], 0
-	while done < reps:
-		k = min(CHUNK, reps - done)
-		i = rng.integers(0, len(f1), size=(k, len(f1)))
-		vals.append(spearman_rows(f1[i], energy[i]))
-		done += k
-	v = np.concatenate(vals)
+	with np.errstate(invalid="ignore", divide="ignore"):
+		v = pb.one_sample_draws((f1, energy), spearman_rows, reps=reps, seed=seed)
 	bad = int((~np.isfinite(v)).sum())
-	v = v[np.isfinite(v)]
-	return rho, float(np.percentile(v, 2.5)), float(np.percentile(v, 97.5)), bad
+	lo, hi = pb.percentile_ci(v[np.isfinite(v)])
+	return rho, lo, hi, bad
 
 
 def continuous_row(rows):
@@ -1111,8 +1065,8 @@ DATASET_NAME = {"webqsp": "WebQSP", "cwq": "CWQ"}
 def forest_figure(summary_csv, path):
 	"""Single-column forest plot over six dataset x system rows (paper Figure 4).
 
-	NFC/FC ratio of mean (filled) and median (hollow) trajectory GPU energy, each
-	with its two-sample percentile bootstrap 95% CI, read unchanged from
+	NFC/FC ratio of mean trajectory GPU energy with its two-sample percentile
+	bootstrap 95% CI, read unchanged from
 	correctness_energy_summary.csv. The per-output-token ratio is reported in
 	the caption/text rather than drawn.
 	"""
@@ -1132,13 +1086,10 @@ def forest_figure(summary_csv, path):
 	fig, ax = plt.subplots(figsize=(3.1, 2.75))
 	for y, (d, s) in zip(ys, FOREST_ROWS):
 		r = rec[(d, s)]
-		for off, m, lo, hi, filled in ((-0.14, r["mean_ratio_nfc_over_fc"], r["ratio_ci_low"], r["ratio_ci_high"], True),
-		                               (0.14, r["median_ratio_nfc_over_fc"], r["median_ratio_ci_low"],
-		                                r["median_ratio_ci_high"], False)):
-			ax.plot([lo, hi], [y + off] * 2, color=col, lw=1.2, solid_capstyle="butt")
-			ax.plot(m, y + off, "o" if filled else "D", ms=5 if filled else 4.4,
-			        mfc=col if filled else "white", mec=col, mew=1.2, zorder=3)
-			ax.text(hi + 0.05, y + off, f"{m:.2f}", va="center", fontsize=6.8, color=ink)
+		m, lo, hi = r["mean_ratio_nfc_over_fc"], r["ratio_ci_low"], r["ratio_ci_high"]
+		ax.errorbar(m, y, xerr=[[m - lo], [hi - m]], fmt="o", color=col, ms=5,
+		            elinewidth=1.2, capsize=3, capthick=1.2, zorder=3)
+		ax.text(hi + 0.05, y, f"{m:.2f}", va="center", fontsize=6.8, color=ink)
 	ax.axvline(1.0, color=muted, lw=0.8, ls=(0, (3, 2)), zorder=0)
 	ax.text(1.025, -0.68, "same energy", fontsize=6.0, color="#8a8a8a", va="center", ha="left", style="italic")
 	ax.axhline(2.8, color=grid, lw=0.6)
@@ -1156,9 +1107,6 @@ def forest_figure(summary_csv, path):
 	ax.set_xlabel("Trajectory GPU energy ratio", color=ink, labelpad=2)
 	ax.text(0.5, -0.175, "not fully correct ÷ fully correct", transform=ax.transAxes,
 	        ha="center", va="top", fontsize=6.8, color=muted)
-	ax.plot([], [], "o", ms=5, mfc=col, mec=col, label="Mean")
-	ax.plot([], [], "D", ms=4.4, mfc="white", mec=col, mew=1.2, label="Median")
-	ax.legend(loc="lower right", frameon=False, fontsize=7, handletextpad=0.3, borderaxespad=0.2)
 	fig.subplots_adjust(left=0.2, right=0.97, top=0.98, bottom=0.185)
 	fig.savefig(path)
 	fig.savefig(os.path.splitext(path)[0] + ".png", dpi=200)
@@ -1234,10 +1182,8 @@ def make_figure(summary, path):
 
 def group_mean_ci(rows, group):
 	e = np.array([r["gpu_j"] for r in rows if r["group"] == group]) / J_PER_WH
-	rng = np.random.default_rng(SEED)
-	means = np.concatenate([e[rng.integers(0, len(e), size=(CHUNK, len(e)))].mean(1)
-	                        for _ in range(REPS // CHUNK)])
-	return float(np.percentile(means, 2.5)), float(np.percentile(means, 97.5))
+	_, lo, hi = pb.one_sample(e, pb.mean)
+	return lo, hi
 
 
 def main(argv=None):

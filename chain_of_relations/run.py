@@ -341,8 +341,8 @@ def build_parser() -> argparse.ArgumentParser:
 		"--method",
 		type=str,
 		default="tog",
-		choices=["tog", "pog", "pog-rank-cache", "pog-rank-score-stop", "pog-depth-budget",
-		         "pog-depth-fallback", "cor", "cor-rank-compact", "cot_prompt", "io_prompt"],
+		choices=["tog", "pog", "pog-rank-cache", "pog-rank-score-stop",
+		         "cor", "cor-rank-compact", "cot_prompt", "io_prompt"],
 		help="reasoning method",
 	)
 	parser.add_argument("--dataset", type=str, default="webqsp", choices=["cwq", "webqsp", "qald10_en"])
@@ -395,27 +395,6 @@ def build_parser() -> argparse.ArgumentParser:
 	return parser
 
 
-def apply_method_depth(args: argparse.Namespace) -> Optional[Dict[str, Any]]:
-	"""Fix the search depth for methods that define it themselves.
-
-	pog-depth-budget IS a depth setting, so its depth comes from the dataset and
-	replaces whatever --depth held; args.depth then carries the effective value
-	into the agent and into param.json. Every other method keeps --depth and
-	this returns None.
-	"""
-	if args.method != "pog-depth-budget":
-		return None
-	from chain_of_relations.methods.pog_depth_budget.agent import BASELINE_DEPTH_BY_DATASET, depth_for
-
-	requested = args.depth
-	args.depth = depth_for(args.dataset)
-	return {
-		"requested_depth": requested,
-		"effective_depth": args.depth,
-		"baseline_depth": BASELINE_DEPTH_BY_DATASET[args.dataset],
-	}
-
-
 def load_agent_class(method: str):
 	if method == "tog":
 		from chain_of_relations.methods.tog.agent import ToGAgent
@@ -441,20 +420,6 @@ def load_agent_class(method: str):
 		from chain_of_relations.methods.pog_rank_score_stop.agent import PoGRankScoreStopAgent
 
 		return PoGRankScoreStopAgent
-
-	if method == "pog-depth-budget":
-		# C2 mechanism validation: baseline PoG with a lower fixed search
-		# depth per dataset (methods/pog_depth_budget/agent.py).
-		from chain_of_relations.methods.pog_depth_budget.agent import PoGDepthBudgetAgent
-
-		return PoGDepthBudgetAgent
-
-	if method == "pog-depth-fallback":
-		# Not a KGQA method: only PoG's depth-exhausted closed-book call, for
-		# the depth-budget analysis (methods/pog_depth_fallback/agent.py).
-		from chain_of_relations.methods.pog_depth_fallback.agent import PoGDepthFallbackAgent
-
-		return PoGDepthFallbackAgent
 
 	if method == "cor":
 		from chain_of_relations.methods.cor.agent import CoRAgent
@@ -483,7 +448,6 @@ def load_agent_class(method: str):
 
 def main() -> None:
 	args = build_parser().parse_args()
-	depth_budget = apply_method_depth(args)
 	model_name = os.getenv("MODEL_NAME")
 	openai_base_url = os.getenv("OPENAI_BASE_URL", "")
 	if not model_name:
@@ -512,11 +476,6 @@ def main() -> None:
 	logging.info("code provenance | git_commit=%s git_dirty=%s run_mode=%s citable=%s",
 	             provenance["git_commit"], provenance["git_dirty"],
 	             os.getenv("ENERGY_RUN_MODE") or "unmeasured", os.getenv("ENERGY_RUN_CITABLE") or "n/a")
-
-	if depth_budget:
-		logging.info("pog-depth-budget | dataset=%s effective_depth=%s (baseline %s, --depth %s ignored)",
-		             args.dataset, depth_budget["effective_depth"], depth_budget["baseline_depth"],
-		             depth_budget["requested_depth"])
 
 	datas, indicator, dataset_path = prepare_dataset(args.dataset)
 	logging.info(f"Loaded dataset: {dataset_path}, size={len(datas)}")
@@ -557,8 +516,7 @@ def main() -> None:
 				max_token=args.max_token,
 				backend=kg_backend,
 			)
-		elif args.method in ("pog", "pog-rank-cache", "pog-rank-score-stop", "pog-depth-budget",
-		                     "pog-depth-fallback"):
+		elif args.method in ("pog", "pog-rank-cache", "pog-rank-score-stop"):
 			agent = AgentClass(
 				model_name=model_name,
 				relation_width=relation_width,
@@ -612,8 +570,6 @@ def main() -> None:
 		citable=_env_bool("ENERGY_RUN_CITABLE"),
 		run_provenance_file=os.getenv("ENERGY_RUN_PROVENANCE_FILE") or None,
 	))
-	if depth_budget:
-		param_payload["depth_budget"] = depth_budget
 	try:
 		param_json_file, param_created = save_or_check_param_json(output_dir, param_payload)
 	except ParamConflictError as e:

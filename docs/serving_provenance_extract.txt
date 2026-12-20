@@ -1,0 +1,33 @@
+# Sanitized extract of vLLM server logs from the measurement host.
+# Source: four server logs kept privately (full logs contain host paths and process ids and are not published).
+# Only the vLLM version line, the non-default launch arguments and the startup outcome are reproduced.
+# None of these logs falls inside a paper-run window (see docs/REPRODUCE.md Section 1, 'Serving-provenance audit').
+# Environment on the host (installed packages): vllm 0.11.1, torch 2.9.0, flashinfer-python 0.5.2, flashinfer-cubin 0.6.13, transformers 4.57.6.
+
+[vllm_start.log]
+  sha256_of_full_log: 9691b71487ad12c909574c743bb95695a599c32a0302a8b21c136caa11d41e67
+  first_log_time (MM-DD HH:MM:SS, host local): 07-25 14:19:21
+  vLLM API server version 0.11.1
+  non-default args: {'model_tag': 'Qwen/Qwen2.5-7B-Instruct', 'host': '0.0.0.0', 'model': 'Qwen/Qwen2.5-7B-Instruct', 'dtype': 'bfloat16', 'max_model_len': 32768, 'max_num_seqs': 1}
+  outcome: FAILED at engine start: RuntimeError: flashinfer-cubin version (0.6.13) does not match flashinfer version (0.5.2). Please install the same version of both packages. Set FLASHINFER_DISABLE_VERSION_CHECK=1 to bypass this check.
+
+[vllm_gemma.log]
+  sha256_of_full_log: 9a7d09191a569973225c4a9e6a86e370f627bc73ed926545494d536f070c88c0
+  first_log_time (MM-DD HH:MM:SS, host local): 08-29 00:21:33
+  vLLM API server version 0.11.1
+  non-default args: {'model_tag': 'google/gemma-3-4b-it', 'host': '0.0.0.0', 'model': 'google/gemma-3-4b-it', 'dtype': 'bfloat16', 'max_model_len': 32768, 'served_model_name': ['google/gemma-3-4b-it'], 'gpu_memory_utilization': 0.78}
+  outcome: started (application startup complete)
+
+[vllm2.log]
+  sha256_of_full_log: 6c3bbdbcd5cf41f731e00a1fadb869ac56b3ba16a6b4949c2bd8cfff097e5034
+  first_log_time (MM-DD HH:MM:SS, host local): 09-14 17:52:08
+  vLLM API server version 0.11.1
+  non-default args: {'model_tag': 'google/gemma-3-4b-it', 'host': '0.0.0.0', 'model': 'google/gemma-3-4b-it', 'dtype': 'bfloat16', 'max_model_len': 32768, 'max_num_seqs': 1}
+  outcome: FAILED at engine start: RuntimeError: flashinfer-cubin version (0.6.13) does not match flashinfer version (0.5.2). Please install the same version of both packages. Set FLASHINFER_DISABLE_VERSION_CHECK=1 to bypass this check.
+
+[vllm3.log]
+  sha256_of_full_log: 73825655de27d16a2ad806044e99eacda7dd6755bb1d1a532c07ec8223f1e960
+  first_log_time (MM-DD HH:MM:SS, host local): 09-14 18:02:36
+  vLLM API server version 0.11.1
+  non-default args: {'model_tag': 'google/gemma-3-4b-it', 'host': '0.0.0.0', 'model': 'google/gemma-3-4b-it', 'dtype': 'bfloat16', 'max_model_len': 32768, 'max_num_seqs': 1}
+  outcome: started (application startup complete)

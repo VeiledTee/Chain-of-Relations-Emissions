@@ -1,0 +1,22 @@
+section,dataset,comparison,metric,design,effect,n,estimate,ci_low,ci_high,t_observed,p_two_sided,bootstrap_resamples,bootstrap_seed,adjustment
+4.1,webqsp,ToG vs PoG,mean trajectory GPU energy,paired,ToG/PoG ratio,1639,2.65025,2.47047,2.83814,21.9255,9.9999e-06,100000,42,none
+4.1,webqsp,ToG vs PoG,mean F1,paired,ToG/PoG pts,1639,2.83815,1.03745,4.64543,3.08792,0.00208998,100000,42,none
+4.1,webqsp,ToG vs CoR,mean trajectory GPU energy,paired,ToG/CoR ratio,1639,1.86067,1.7358,1.99271,15.8196,9.9999e-06,100000,42,none
+4.1,webqsp,ToG vs CoR,mean F1,paired,ToG/CoR pts,1639,-13.2101,-15.52,-10.9106,-11.1864,9.9999e-06,100000,42,none
+4.1,webqsp,CoR vs PoG,mean trajectory GPU energy,paired,CoR/PoG ratio,1639,1.42435,1.32917,1.52502,9.66475,9.9999e-06,100000,42,none
+4.1,webqsp,CoR vs PoG,mean F1,paired,CoR/PoG pts,1639,16.0482,13.6278,18.4788,12.9448,9.9999e-06,100000,42,none
+4.1,cwq,ToG vs PoG,mean trajectory GPU energy,paired,ToG/PoG ratio,3520,2.13492,2.02242,2.25379,29.8106,9.9999e-06,100000,42,none
+4.1,cwq,ToG vs PoG,mean F1,paired,ToG/PoG pts,3520,-0.846546,-2.05495,0.34236,-1.38449,0.166478,100000,42,none
+4.1,cwq,ToG vs CoR,mean trajectory GPU energy,paired,ToG/CoR ratio,3520,2.07366,1.98049,2.17137,30.2781,9.9999e-06,100000,42,none
+4.1,cwq,ToG vs CoR,mean F1,paired,ToG/CoR pts,3520,-1.53868,-2.98752,-0.115277,-2.10416,0.0359696,100000,42,none
+4.1,cwq,CoR vs PoG,mean trajectory GPU energy,paired,CoR/PoG ratio,3520,1.02954,0.968666,1.09519,0.93504,0.349727,100000,42,none
+4.1,cwq,CoR vs PoG,mean F1,paired,CoR/PoG pts,3520,0.692131,-0.843585,2.23662,0.883751,0.377736,100000,42,none
+4.3,webqsp,PoG depth 3 vs shallower,fully-correct rate,two-sample,deepest - shallower pts,40/1588,-21.8262,-27.7897,-13.8224,-5.95882,0.00782992,100000,42,none
+4.3,webqsp,ToG depth 3 vs shallower,fully-correct rate,two-sample,deepest - shallower pts,534/1094,-20.7054,-24.375,-16.9957,-10.9872,9.9999e-06,100000,42,none
+4.3,webqsp,CoR depth 3 vs shallower,fully-correct rate,two-sample,deepest - shallower pts,393/1178,-31.6764,-36.1721,-27.0943,-13.7302,9.9999e-06,100000,42,none
+4.4,webqsp,PoG not fully correct vs fully correct,mean trajectory GPU energy,two-sample,NFC/FC ratio,1200/428,1.36198,1.26546,1.46646,7.46513,9.9999e-06,100000,42,none
+4.4,webqsp,ToG not fully correct vs fully correct,mean trajectory GPU energy,two-sample,NFC/FC ratio,1246/382,2.01065,1.7221,2.37372,10.4588,9.9999e-06,100000,42,none
+4.4,webqsp,CoR not fully correct vs fully correct,mean trajectory GPU energy,two-sample,NFC/FC ratio,1010/618,1.94627,1.76949,2.14036,12.9412,9.9999e-06,100000,42,none
+4.4,cwq,PoG not fully correct vs fully correct,mean trajectory GPU energy,two-sample,NFC/FC ratio,2757/763,1.21098,1.08425,1.35218,3.50449,0.000769992,100000,42,none
+4.4,cwq,ToG not fully correct vs fully correct,mean trajectory GPU energy,two-sample,NFC/FC ratio,2866/654,1.07579,0.996057,1.16574,1.86082,0.0630594,100000,42,none
+4.4,cwq,CoR not fully correct vs fully correct,mean trajectory GPU energy,two-sample,NFC/FC ratio,2830/690,1.17626,1.065,1.30052,3.3264,0.00132999,100000,42,none

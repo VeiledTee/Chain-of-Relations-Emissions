@@ -92,7 +92,7 @@ section only records which of them these runs fail.
 | Requirement (§12) | Baselines (6) | Interventions (6) |
 |---|---|---|
 | Model serving configuration recorded | **Not recorded** | Recorded (`serving.command_line`, `serving.config`) |
-| FlashInfer version-check bypass removed, and the resolution recorded | **Unknown**: whether `FLASHINFER_DISABLE_VERSION_CHECK=1` was set was not recorded | **Unknown**: not recorded |
+| FlashInfer version-check bypass removed, and the resolution recorded | **Not met**: whether `FLASHINFER_DISABLE_VERSION_CHECK=1` was set was not recorded; very likely set (Serving-provenance audit below) | **Not met**: not recorded; very likely set |
 | `--gpu-memory-utilization` re-derived for the host, and the resolution recorded | **Not recorded** | Recorded as `0.90`; how the value was chosen was not recorded |
 | Software versions (driver, CUDA, Python, torch/vLLM, SPARQL endpoint build) recorded with the artifacts | **Not recorded** per run | **Not recorded** per run |
 | `validate_hardware.py` report retained before the run | The only retained report (`measurement/hardware_report.json`, driver 591.86) is dated 2026-09-14: **after** the three WebQSP baselines (2026-09-05), before the three CWQ baselines (2026-09-17 to 09-19) | Retained report predates these runs (2026-09-29 to 10-02) |
@@ -110,6 +110,27 @@ measurements"; the six baselines are missing it. The intervention runs'
 set and matching the server, idle GPU, listed under `policy.full_mode_requires`). It
 does not evaluate §12, and it does not mean the run meets §12.
 
+### Serving-provenance audit
+
+What can and cannot be said about how the 12 runs were served. Checked against the
+measurement host after the runs; nothing here comes from the run artifacts unless
+stated.
+
+| Item | Evidence | Status |
+|---|---|---|
+| vLLM version | The server environment on the measurement host (`~/.venv-vllm`) contains `vllm 0.11.1`, `torch 2.9.0`, `flashinfer-python 0.5.2` and `transformers 4.57.6`. Four server logs kept on the host (2026-07-25, 2026-08-29, 2026-09-14 twice) each print `vLLM API server version 0.11.1`. Sanitized extract: `docs/serving_provenance_extract.txt`; the full logs are kept privately. `docs/SETUP.md` pins the same version. | **Inferred, not recorded.** No log or artifact falls inside a run window (WebQSP baselines 2026-09-05; CWQ baselines 2026-09-17 to 09-19; interventions 2026-09-29 to 10-02), so a change of version in between cannot be excluded from the logs alone. |
+| Intervention serving flags | `run_provenance.json`, `serving.command_line`: `--dtype bfloat16 --max-model-len 32768 --max-num-seqs 1 --gpu-memory-utilization 0.90` | Recorded. |
+| Baseline serving flags | The 2026-09-14 18:02 launch (a second attempt; the 17:52 launch failed at engine start, see the next row) served `google/gemma-3-4b-it` for about 2.4 hours with `--dtype bfloat16 --max-model-len 32768 --max-num-seqs 1` and the default `--gpu-memory-utilization` (0.9), the same effective settings as the interventions. An earlier 2026-08-29 launch used 0.78, so the flag has varied between sessions. | **Not recorded for the baselines.** The 09-14 logs are consistent with, but do not prove, the settings the baselines ran under. |
+| FlashInfer version-check bypass | `flashinfer-cubin 0.6.13` is installed next to `flashinfer-python 0.5.2`. Two launches on the host (2026-07-25 and 2026-09-14 17:52) **failed at engine start** with `flashinfer-cubin version (0.6.13) does not match flashinfer version (0.5.2) ... Set FLASHINFER_DISABLE_VERSION_CHECK=1 to bypass this check`. The 2026-09-14 18:02 launch, on the same packages, started. | **Very likely set** (`FLASHINFER_DISABLE_VERSION_CHECK=1`) for the launches that served the paper runs, since the packages are mismatched and the check otherwise aborts startup; **not recorded** in any run artifact or log line, and not verified for the earlier 08-29 launch. This is the bypass `MEASUREMENT_SPEC.md` §12 requires to be removed and its resolution recorded. |
+| CUDA, driver, Python per run | Driver 591.86 from the 2026-09-14 hardware report only. | **Not recorded** per run. |
+
+Consequence for the paper: the limitation "serving configuration not recorded for the
+baselines, and no run records software versions" stands, but it can be narrowed to
+"the vLLM version (0.11.1) is inferred from the host environment and server logs, not
+recorded with the runs". The full server logs are preserved privately (they contain host paths
+and process ids); `docs/serving_provenance_extract.txt` is the sanitized evidence and
+records each log's SHA-256. Include it in the raw-data archive (Section 4).
+
 ---
 
 ## 2. External dependencies
@@ -117,7 +138,7 @@ does not evaluate §12, and it does not mean the run meets §12.
 | Dependency | What is known | What is missing |
 |---|---|---|
 | Freebase / Virtuoso | Prebuilt `virtuoso_db.zip` (56,324,228,100 bytes) from the link in `docs/SETUP.md`; loaded from `freebase-rdf-latest-literal_fixed` into graph `http://freebase.com` (2017-12-24/25, per `DB.DBA.load_list`); 3,124,791,155 triples; served by `openlink/virtuoso-opensource-7` (observed server `07.20.3243`, image tag 7.2.17) | No checksum for the zip; image pulled as `:latest`; no build log. Not verifiable as byte-identical to `freebase-rdf-2015-08-09-00-01.gz`. |
-| vLLM | Server flags (above) | vLLM version not recorded in any run artifact |
+| vLLM | Server flags (above). Version **0.11.1, inferred** (see "Serving-provenance audit" in Section 1) | The version is not recorded in any run artifact; the inference rests on the host's environment and on server logs from outside the run windows |
 | NVIDIA driver | `591.86` in `measurement/hardware_report.json` (2026-09-14) | Not recorded per run |
 | PoG sentence encoder | `sentence-transformers/msmarco-distilbert-base-tas-b` (`run.log`) | Model revision not pinned |
 | Python analysis env | `requirements.txt` (includes `numpy`, `scipy`, `matplotlib`, `nvidia-ml-py`). The committed analysis outputs were regenerated byte-identically with `scipy==1.18.0`, `numpy==2.5.1`, `matplotlib==3.9.2` on 2026-11-09 (PDFs differ only in their embedded creation date) | Package versions used during the original experiments and analyses were not recorded; `nvidia-ml-py` is given as a lower bound only |
@@ -145,7 +166,9 @@ $PY measurement/c2_paper_analysis.py per-question      # per_question.csv, run_s
 $PY measurement/c2_paper_analysis.py rank-repeats      # rank_repeats.csv (+ stdout)
 $PY measurement/c2_paper_analysis.py paper-numbers     # baseline_systems, cross_system_comparisons, trajectory_growth*
 $PY measurement/c2_paper_analysis.py variant-deltas    # variant_deltas.csv
+$PY measurement/c2_paper_analysis.py energy-tests      # energy_reduction_tests.csv (one-sided paired tests)
 $PY measurement/c2_paper_analysis.py compact-mediation # compact_mediation*.csv
+$PY measurement/c2_paper_analysis.py hypothesis-tests   # hypothesis_tests.csv (two-sided p-values, Sections 4.1, 4.3 and 4.4)
 $PY measurement/make_c2_paper_figures.py               # Figures 1-3, Tables 1-2 (+ unused fig4_intervention_response, figA1)
 $PY measurement/correctness_coverage_analysis.py all   # correctness / coverage tables, Figure 4, appendix three-way figure
 ```
@@ -177,12 +200,21 @@ the figure file the paper includes.
 | Root relation availability and selection | `correctness_coverage_analysis.py core` | `root_candidate_availability.csv` |
 | PoG exact-repeat ranking calls | `correctness_coverage_analysis.py mechanisms`; `rank-repeats` | `pog_repeat_rank_calls.csv`; `rank_repeats.csv` |
 | Score-Stop / Rank-Compact / Rank-Cache: per-call and trajectory energy, F1 deltas, root selection agreement | `variant-deltas` | `variant_deltas.csv`; `results/tables/c2_paper/table2_interventions.*` |
-| Rank-Cache hit rate and avoided ranking energy | `rank-repeats` | `rank_repeats.csv` |
+| One-sided paired energy-reduction tests (H0: ΔE ≥ 0), one-sided p-values for the six intervention comparisons (no multiple-testing adjustment) | `energy-tests` | `energy_reduction_tests.csv` |
+| Two-sided unadjusted p-values (`hypothesis_tests.csv`, `section` column): §4.1 pairwise baseline comparisons on mean trajectory GPU energy and mean F1 per dataset (paired); §4.3 WebQSP deepest-depth vs shallower fully-correct rate per system (two-sample); §4.4 not-fully-correct vs fully-correct mean-energy comparisons behind Figure 4 (the six system × dataset pairs); null-centred studentized bootstrap, 100,000 resamples, seed 42 (`paper_bootstrap.paired_mean_test`, `two_sample_mean_test`). Estimates and CIs are the existing percentile intervals; the command stops if the baseline rows differ from `cross_system_comparisons.csv`. Needs `per_question.csv` and the frozen run directories | `hypothesis-tests` | `hypothesis_tests.csv` |
+| Rank-Cache hit rate (3.5% / 8.5%) | `rank-repeats` | `rank_repeats.csv`, `cache_hit_rate_pct` |
+| Rank-Cache avoided energy as a share of baseline trajectory energy (1.9% / 5.3%) | `rank-repeats` | `rank_repeats.csv`, `avoided_source_call_pct_of_baseline_trajectory` = `avoided_source_call_gpu_wh` (GPU energy of the original ranking calls that the cache hits replaced, summed from the Rank-Cache run's own events via each hit's `source_trace_id`) ÷ the frozen PoG baseline's total trajectory GPU energy (`trajectory_gpu_wh_total` of the PoG row of the same dataset). Values: 8.260 Wh ÷ 443.769 Wh = 1.861%; 113.512 Wh ÷ 2160.07 Wh = 5.255%. The other two columns in that file use different denominators (the Rank-Cache run total, or run total plus avoided energy) and give 1.88% / 5.38% and 1.75% / 5.22%. |
+| Rank-Compact visited DFS states (+31% WebQSP, +32% CWQ) and +48% reasoning calls | `variant-deltas` | `variant_deltas.csv`, `iterations_per_q_pct` (DFS states = 0-based `max_iteration` + 1, ratio of per-question means): +31.10% (4.375 → 5.735) and +32.48% (6.290 → 8.333); `reason_calls_per_q_pct` for the reasoning calls. Per-question counts: `compact_mediation.csv` (`base_states`, `compact_states`). |
+| Score-Stop WebQSP: five questions account for 171 additional ranking calls | `variant-deltas` | `variant_deltas.csv`, `rank_calls_added_top5_questions` (sum of the five largest per-question increases in relation_rank calls, paired by question) = 171; `rank_calls_added_net` is the net change over all questions (+152). |
 | NVML counter-read caveat | — | `measurement/hardware_report.json` (undisturbed counter ÷ integrated power = 1.015); per-run counter ÷ integrated ratios in `run_summary.json`. The per-read loss estimate comes from a validation study in the separate `agent-energy-profiler` repository (`docs/NVML_COUNTER_VALIDATION.md`), not included here. See Section 6.4. |
 
 `fig4_intervention_response.pdf`, `figA1_compact_behavioural_chain.pdf` and
-`fig_correctness_vs_energy.pdf` are also generated and tracked but are not used in the
-current paper.
+`fig_correctness_vs_energy.pdf` are also generated by the commands above and tracked,
+but are not used in the current paper.
+
+All bootstrap intervals and p-values in the outputs use one convention: 100,000
+resamples, seed 42 (`measurement/paper_bootstrap.py`; tests in
+`tests/test_paper_bootstrap.py`).
 
 Bootstrap seeds and resample counts are fixed in the scripts (`BOOTSTRAP_SEED`,
 `BOOTSTRAP_REPS` in `c2_paper_analysis.py`; the marginal per-system intervals in
@@ -203,7 +235,14 @@ in bytes and SHA-256. After extraction, verify with:
 tail -n +2 docs/archive_manifest.tsv | awk -F'\t' '{print $3"  "$1}' | sha256sum -c --quiet
 ```
 
-Archive location: **not yet published** (to be added).
+**Publication requirement (open).** The archive location is **not yet published**.
+Until it is, a fresh clone can run the tests and read every committed output, but it
+cannot regenerate anything in Section 3: those commands read `measurement/runs/` and
+`results/<method>/...`, which are git-ignored. Before release, upload the 24
+directories together with `docs/serving_provenance_extract.txt`, to a persistent
+repository with a DOI, add its URL here and in `README.md`, and keep
+`docs/archive_manifest.tsv` as the integrity check. The manifest was verified against
+the working copy of the raw data on 2026-12-20 (all 31,080 files match).
 
 Not archived (not used by the paper): smoke, dry-run and aborted runs
 (`smoke*`, `cwqdry_*`, `aborted_*`, `cor_webqsp_gemma4b_0905_085{4,5}`), the PoG
@@ -259,8 +298,9 @@ reading the code differences, not by re-running the historical commits.
    ```
 
 3. **vLLM server.** Install vLLM in its own environment as described in
-   `docs/SETUP.md` ("vLLM server"). `docs/SETUP.md` pins `vllm==0.11.1`; the vLLM
-   version actually used for the paper's runs was not recorded. The intervention runs
+   `docs/SETUP.md` ("vLLM server"). `docs/SETUP.md` pins `vllm==0.11.1`, which is also the version installed on
+   the measurement host and printed by its server logs; no run artifact records the
+   version (Section 1, "Serving-provenance audit"). The intervention runs
    recorded this server command line (`run_provenance.json`, `serving.command_line`);
    the baselines did not record theirs:
 
@@ -539,3 +579,142 @@ Relative comparisons are less affected than absolute Wh. `variant_deltas.csv` re
 each trajectory delta from both sources (`wh_per_q_pct`, counter;
 `wh_per_q_integrated_pct`, integrated power). The two agree in sign but can differ in
 size, for example CoR-Rank-Compact CWQ +15.2% vs +19.4%.
+
+
+---
+
+## 7. Operating the measurement harness
+
+Operational procedures (formerly `docs/RUNBOOK.md`). The measurement protocol itself
+(boundary, schema v1, taxonomy, missing-domain policy, trajectory accounting, host
+capability gate) is `MEASUREMENT_SPEC.md`; this section is how to operate the harness.
+Host installation is `docs/SETUP.md`.
+
+### 7.1 Capability check before any citable run
+
+```bash
+python measurement/validate_hardware.py --json ~/hardware_report.json
+```
+
+Write the report outside the repository: `measurement/hardware_report.json` is the
+committed report of the paper's host, and an untracked file makes `full`-mode runs abort
+as a dirty tree. All three additive domains (`gpu`, `cpu_package`, `dram`) must be
+`SUPPORTED` for full-system measurement. Otherwise the host's runs are validation runs
+unless they meet the GPU-only conditions in `MEASUREMENT_SPEC.md` §12, and
+`measured_energy_j` is `null`. To characterise the instrument on the host:
+
+```bash
+python measurement/validate_measurement.py --mode idle --seconds 60
+python measurement/validate_measurement.py --mode cpu  --reps 15
+python measurement/validate_measurement.py --mode gpu  --seconds 20
+python measurement/validate_measurement.py --mode repeated --reps 15
+```
+
+### 7.2 Measured runs and checking their answer files
+
+A run is a citable energy experiment only if it goes through `measure_run.py` and
+produces `events.jsonl`, `power.csv`, `events_attributed.jsonl`, `energy_summary.csv`,
+`trajectory_summary.csv` and complete provenance (`run_id`, `dataset`, `paradigm`,
+`model_name`, `model_revision`, `git_commit`, `hardware_id`). Set `MODEL_REVISION`
+next to `MODEL_NAME`. Section 5.2 has the launch commands. Ordinary
+`python -m chain_of_relations.run ...` runs are fine for debugging and for answer
+quality only.
+
+```bash
+python audit_steps.py results            # step histories in the detail JSONs
+python measurement/audit_runs.py measurement/runs   # internal consistency of runs
+python -m chain_of_relations.eval.eval --dataset webqsp --output_dir results/<method>/webqsp/<model>
+```
+
+Completeness is counted by unique question ids in `predict.jsonl` (WebQSP 1,639, CWQ
+3,520), never by line count or by grepping logs. The official WebQSP release has 11
+questions with empty gold lists (`"Answers": []` in `WebQSP.test.json`); the common
+1,628-question convention is the official set minus those 11 ids. ToG and PoG, and the
+paper's headline WebQSP numbers, keep all 1,639 and score those 11 as errors. See
+`chain_of_relations/eval/webqsp_canonical.py`.
+
+### 7.3 Operational rules
+
+1. After any stop, check that no `chain_of_relations.run` process is left
+   (`ps aux | grep "[c]hain_of_relations.run"`). Two concurrent writers once produced
+   1,909 duplicate lines.
+2. One writer and one configuration per results directory.
+3. Account by unique ids in structured artifacts, not by line counts or console logs.
+4. Session exports (`OPENAI_TIMEOUT`, `FLASHINFER_*`) die with the shell; put them in
+   `~/.bashrc` and verify through the logged initialisation line.
+5. Todo-id files need a trailing newline, or read them with
+   `while read Q || [ -n "$Q" ]`.
+6. Record the environment fingerprint with every run (vLLM version, model revision,
+   engine flags, Virtuoso triple count, git commit, `param.json`). The paper's runs
+   recorded only part of it (Section 1).
+7. Watch for `maximum context length`, `Retrying request`, `Connection error` and
+   `"status": "timeout"` in the logs.
+
+### 7.4 Run directory tags
+
+`measurement/runs/<tag>/` holds every measured run produced on the host; the tag is the
+only thing separating them.
+
+| Tag pattern | Tier | Used for study findings? |
+|---|---|---|
+| `{pog,tog,cor}_webqsp_gemma4b_0905_0856`, `gemma4b_full_{pog_cwq_0919_1646,tog_cwq_0918_2049,cor_cwq_0917_0031}` | **Paper baselines**: full-dataset, GPU-only, `measurement_complete == false` | Yes, as GPU energy only; serving configuration not recorded (Section 1) |
+| `full_{pog-rank-cache,cor-rank-compact,pog-rank-score-stop}_{webqsp,cwq}` | **Paper interventions**, same host and boundary | Yes, as GPU energy only |
+| `cor_{webqsp,cwq}_qwen7b`, `cot_*`, `io_*` | Qwen2.5-7B rehearsal, pre-schema-v1, no RAPL | No |
+| `gemma4b_val_*`, `gemma4b_v{2,3,4}_*` | Profiler/integration validation, `run_size 3` | No |
+| other `*_gemma4b_*`, `cwqdry_*`, `full_pog-depth-fallback_*`, `smoke*`, `aborted_*` | Partial, dry-run, aborted or exploratory | No |
+
+Only the 12 paper runs are archived (Section 4). Runs whose `hardware_id` names the
+development host have no CPU-package or DRAM energy by construction and can at most be
+reported as GPU-only.
+
+### 7.5 Figures from any run
+
+`measurement/visualize.py` (implementation in `agent_energy_profiler/visualize.py`)
+draws standard figures from any run directory with an `events_attributed.jsonl`.
+`--list` shows what applies; `--help` lists the options.
+
+```bash
+python measurement/visualize.py --list --run measurement/runs/<run>
+python measurement/visualize.py --plot operation-energy --run measurement/runs/<run> --out <dir>
+python measurement/visualize.py --plot question-energy --run CoR=<run> --run ToG=<run> --run PoG=<run> --out <dir>
+```
+
+Each figure is written as PNG, PDF and a CSV of the plotted values. `--out` must lie
+outside every run directory. `--domain` selects the energy domain (default
+`gpu_energy_j`); an unmeasured domain is refused, never drawn as zero. Outcome colouring
+takes an annotation CSV from `measurement/export_outcomes.py`. The per-system comparable
+package is `measurement/make_comparable_figures.py` (README, "Creating CSVs and
+figures"). These are exploratory tools; the paper's figures come from Section 3.
+
+### 7.6 Profiler validation protocol
+
+Run before the first citable measurement on a new host and after any change to the
+profiler or a paradigm's instrumentation. It validates the instrument, and produces no
+study findings. Use a fixed 25-question WebQSP subset and a fixed 25-question CWQ
+subset, the same questions for CoR, ToG and PoG, and a standard warm-up. Then check:
+
+1. every event is schema v1 with the required fields;
+2. every event has a canonical taxonomy label (no `llm:generate`, none inferred from
+   prompt text);
+3. provenance fields are present on every event;
+4. the capability probe's domain classification matches the attributed events;
+5. no overlapping measured spans within a trajectory;
+6. per-question operation energy reconciles against the counter window;
+7. `unattributed_energy_j` and `attribution_coverage` are reported, never forced to 1.0;
+8. rollups reproduce the per-event totals;
+9. `measurement_complete` and `available_energy_domains` agree with the host.
+
+Finally rerun a small fixed subset to characterise run-to-run variability.
+
+### 7.7 Research-integrity checklist
+
+- Record vLLM, model revision, driver, CUDA, engine flags and the Virtuoso triple
+  count with every run (`MEASUREMENT_SPEC.md` §12). Nothing records all of them
+  automatically; the paper's gaps are listed in Section 1.
+- A run missing `model_revision` or serving configuration is a validation run, not a
+  citable measurement.
+- Missing is not zero: an unavailable hardware domain is `null`.
+- Never add RAPL `package` and `core`; `core` is diagnostic only.
+- Pair cross-paradigm comparisons by `question_id`.
+- Report operations below a domain's measured resolution as unresolved, not as a
+  number.

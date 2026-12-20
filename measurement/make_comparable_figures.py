@@ -59,8 +59,8 @@ OUTCOME_ORDER = (export_outcomes.HIT, export_outcomes.MISS)
 FIG3_SIZE, JITTER, SEED = (9.2, 7.0), 0.17, 20260911
 #: Question-level GPU energy on a log y-axis also gets a linear companion.
 #: fig1 is attributed-event energy on a linear axis and fig5 has no axes, so
-#: neither qualifies for it; correctness_vs_energy.py reuses this constant so
-#: every question-level-energy figure in the project offers the same pair.
+#: neither qualifies for it; the removed correctness_vs_energy.py reused this constant so
+#: every question-level-energy figure offered the same pair.
 SCALES = ((False, ""), (True, "_linear"))
 FIG6_STEM = "fig6_webqsp_answerability_outcomes"
 

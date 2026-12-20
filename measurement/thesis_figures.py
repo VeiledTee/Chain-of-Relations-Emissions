@@ -10,7 +10,7 @@ events_attributed.jsonl or re-runs any experiment.
 
 The aggregate effectiveness-vs-energy tradeoff figure (F1/Recall/KGR x
 WebQSP/CWQ, with bootstrap energy CIs and Pareto flags) lives in
-measurement/table1_effectiveness_energy.py, not here -- it shares that
+measurement/table1_effectiveness_energy.py (removed from this release), not here -- it shared that
 script's Table 1 data and evaluator calls, so it is built alongside the table
 rather than duplicated. This script owns the two question-level diagnostics:
 
@@ -60,9 +60,10 @@ Writes only into --out-figures / --out-tables:
 import argparse
 import csv
 import os
-import random
 import statistics
 import sys
+
+import numpy as np
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
@@ -70,6 +71,7 @@ sys.path.insert(0, ROOT)
 sys.path.insert(0, HERE)
 
 import make_comparable_figures as mcf  # noqa: E402
+import paper_bootstrap as pb  # noqa: E402
 from agent_energy_profiler import visualize as v  # noqa: E402
 from chain_of_relations import energy_taxonomy as tax  # noqa: E402
 
@@ -81,8 +83,8 @@ except ImportError:  # pragma: no cover -- scipy is present in this environment
 DATASET_ORDER = ("webqsp", "cwq")
 DATASET_LABELS = {"webqsp": "WebQSP", "cwq": "CWQ"}
 SYSTEM_ORDER = ("PoG", "ToG", "CoR")
-BOOTSTRAP_REPS = 2000
-SEED = 20260922
+BOOTSTRAP_REPS = pb.N_RESAMPLES
+SEED = pb.SEED
 
 #: Canonical operation-label order for Figure 3: the taxonomy's own
 #: declaration order (llm stages first, then kg, then embedding/system),
@@ -110,13 +112,22 @@ def _load_dataset(ds, out_dir):
 
 def bootstrap_ci(values, stat, reps=BOOTSTRAP_REPS, seed=SEED):
 	"""Generic 95% percentile bootstrap CI, questions as the resampling unit.
-	Reused (imported) by measurement/table1_effectiveness_energy.py for the
-	canonical effectiveness-vs-energy figure's energy CIs -- kept here as the
-	one definition rather than duplicated."""
-	rng = random.Random(seed)
-	n = len(values)
-	draws = sorted(stat([values[rng.randrange(n)] for _ in range(n)]) for _ in range(reps))
-	return draws[int(0.025 * reps)], draws[int(0.975 * reps) - 1]
+	Imported by measurement/c2_paper_analysis.py for the Table 1 per-system
+	marginal intervals -- kept here as the one definition rather than duplicated.
+
+	Implemented by paper_bootstrap.one_sample (100,000 resamples, seed 42,
+	2.5/97.5 percentiles). `stat` must be one of the mean callables
+	(statistics.mean / statistics.fmean / numpy.mean); anything else raises
+	TypeError rather than being silently replaced.
+	"""
+	fn = _VECTOR_STATS.get(stat)
+	if fn is None:
+		raise TypeError(f"bootstrap_ci supports only the mean, got {stat!r}")
+	_, lo, hi = pb.one_sample(values, fn, reps=reps, seed=seed)
+	return lo, hi
+
+
+_VECTOR_STATS = {statistics.mean: pb.mean, statistics.fmean: pb.mean, np.mean: pb.mean}
 
 
 # ---------------------------------------------------------------------------

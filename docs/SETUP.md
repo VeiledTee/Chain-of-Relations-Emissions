@@ -17,15 +17,14 @@ builds the host they run on.
 
 This document builds a **working** host. It does not make a host **eligible for
 citable measurements** — that gate is the hardware capability probe, covered
-in [RUNBOOK.md](RUNBOOK.md) and specified in
+in [REPRODUCE.md](REPRODUCE.md) §7 and specified in
 [../MEASUREMENT_SPEC.md](../MEASUREMENT_SPEC.md) §12. A host that fails
 the probe can still run everything below. Its runs are never full-system
 measurements; they are validation runs unless they meet the GPU-only measurement
 conditions in that section.
 
 Related: [../README.md](../README.md) (overview) ·
-[RUNBOOK.md](RUNBOOK.md) (running experiments) ·
-[REPRODUCE.md](REPRODUCE.md) (reproducing the paper).
+[REPRODUCE.md](REPRODUCE.md) (reproducing the paper; harness operation in §7).
 
 ---
 
@@ -257,4 +256,4 @@ Console entry points installed alongside it:
 The `measurement/*.py` paths documented elsewhere are thin compatibility
 shims over these modules, not separate implementations.
 
-Next: [RUNBOOK.md](RUNBOOK.md).
+Next: [REPRODUCE.md](REPRODUCE.md).

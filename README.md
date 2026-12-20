@@ -36,7 +36,7 @@ energy measurement of agentic KGQA**.
 This README is the reproducibility entry point: clone → environment → services →
 run → evaluate → figures. Measurement *semantics* live in
 [MEASUREMENT_SPEC.md](MEASUREMENT_SPEC.md), operational detail in
-[docs/RUNBOOK.md](docs/RUNBOOK.md).
+[docs/REPRODUCE.md](docs/REPRODUCE.md) §7.
 
 ---
 
@@ -91,7 +91,7 @@ the hardware did not report stays `null`, never `0`.
 | `datasets/` | question sets plus `webqsp_official_gold.json`, the parse-level WebQSP gold |
 | `scripts/` | `run_experiments.sh` (portable run driver), gold builder, git hooks |
 | `tests/` | profiler, instrumentation, boundary, evaluation and figure tests |
-| `docs/` | REPRODUCE (paper reproduction), SETUP, RUNBOOK; `archive_manifest.tsv` (raw-data checksums) |
+| `docs/` | REPRODUCE (paper reproduction and harness operation), SETUP; `archive_manifest.tsv` (raw-data checksums) |
 
 The dependency direction is one-way and test-enforced
 (`tests/test_package_boundary.py`): a host may import the profiler, never the
@@ -431,7 +431,8 @@ python measurement/visualize.py --plot energy-vs --x output_tokens \
 Each figure is written as PNG, PDF and a CSV of exactly the values drawn.
 `--out` must lie outside every run directory. `--domain` selects the energy
 domain (default `gpu_energy_j`); an unmeasured domain is refused, not drawn as
-zero. Full options: [docs/RUNBOOK.md](docs/RUNBOOK.md#figures).
+zero. Full options: `python measurement/visualize.py --help`
+([docs/REPRODUCE.md](docs/REPRODUCE.md) §7.5).
 
 **The full comparable package** — Figures 1–5 for all three systems on shared
 axes, plus every plotted-data CSV and a checks log:
@@ -454,27 +455,6 @@ Figure 6 reads its groups from the committed
 `datasets/webqsp/webqsp_answerability_groups.csv` (provenance in
 [datasets/README.md](datasets/README.md)); it never queries the graph.
 
-**Summary tables** — the supervisor-level statistics, from the run directories
-plus those outcome CSVs. Dataset-agnostic; `--dataset` is only a label:
-
-```bash
-python measurement/summarize_comparable_runs.py \
-  --dataset cwq --out "$HOME/cwq_summary_tables" \
-  --run PoG=$POG_RUN --run ToG=$TOG_RUN --run CoR=$COR_RUN \
-  --outcomes PoG=outcomes_pog_cwq.csv \
-  --outcomes ToG=outcomes_tog_cwq.csv \
-  --outcomes CoR=outcomes_cor_cwq.csv
-```
-
-Writes `summary_overview.csv`, `summary_fallback.csv`,
-`summary_depth_outcome.csv`, `summary_fallback_reasons.csv` and `SUMMARY.md`:
-gold-found counts and rate, mean/median/p90/total GPU energy, tokens and LLM
-calls per question, top-10% energy share, energy by outcome, depth vs outcome,
-fallback rates and success, the before/in-fallback energy split, and the
-fallback-reason breakdown. Effectiveness is read from the outcome CSVs (the
-dataset's own evaluator), never recomputed; `--effectiveness CoR=48.60,57.72`
-pastes the evaluator's own aggregates instead.
-
 Custom runs, predictions and output directory:
 
 ```bash
@@ -490,41 +470,6 @@ python measurement/make_comparable_figures.py \
 
 The script writes only into `--out`, verifies that no run artifact or prediction
 file changed, and prints a `PASS run artifacts and prediction files unchanged` line.
-
----
-
-## Reproducing the current WebQSP analysis
-
-This section describes the earlier WebQSP-only analysis scripts. The paper's analyses
-use different scripts; see [docs/REPRODUCE.md](docs/REPRODUCE.md).
-
-With the three WebQSP Gemma-3-4B runs present in `measurement/runs/` (naming
-convention `<method>_<dataset>_<model>_<MMDD>_<HHMM>`):
-
-```bash
-cd "$(git rev-parse --show-toplevel)"
-source .venv/bin/activate
-
-for m in cor tog pog; do
-  python -m chain_of_relations.eval.eval --dataset webqsp \
-    --output_dir "results/$m/webqsp/gemma-3-4b-it"
-done
-
-python measurement/make_comparable_figures.py --out "$HOME/webqsp_supervisor_summary"
-python measurement/audit_runs.py measurement/runs
-
-python measurement/summarize_comparable_runs.py \
-  --dataset webqsp --out "$HOME/webqsp_summary_tables" \
-  --run PoG=measurement/runs/pog_webqsp_gemma4b_0905_0856 \
-  --run ToG=measurement/runs/tog_webqsp_gemma4b_0905_0856 \
-  --run CoR=measurement/runs/cor_webqsp_gemma4b_0905_0856 \
-  --outcomes PoG="$HOME/webqsp_supervisor_summary/outcomes_pog.csv" \
-  --outcomes ToG="$HOME/webqsp_supervisor_summary/outcomes_tog.csv" \
-  --outcomes CoR="$HOME/webqsp_supervisor_summary/outcomes_cor.csv"
-```
-
-Expect `CoR 48.60 / 57.72`, `ToG 35.39 / 48.93`, `PoG 32.55 / 40.09`
-(F1 / Hit@1), 66 files in the figure directory, and every check passing.
 
 ---
 
@@ -561,7 +506,7 @@ Full protocol: [MEASUREMENT_SPEC.md](MEASUREMENT_SPEC.md).
 ```bash
 source .venv/bin/activate
 
-pytest tests/ -q                                   # full suite (343 tests)
+pytest tests/ -q                                   # full suite (594 passed, 7 skipped)
 pytest tests/test_energy_measurement.py -q         # profiler: events, schema, attribution
 pytest tests/test_package_boundary.py -q           # one-way dependency rule
 pytest tests/test_webqsp_canonical_eval.py -q      # canonical WebQSP evaluation
@@ -588,9 +533,8 @@ scripts/run_experiments.sh                               # 1-question smoke of a
 
 | Document | Contents |
 |---|---|
-| [docs/REPRODUCE.md](docs/REPRODUCE.md) | reproducing the paper: runs, provenance, analysis commands, raw-data archive, reconstructed launch commands |
+| [docs/REPRODUCE.md](docs/REPRODUCE.md) | reproducing the paper: runs, provenance, analysis commands, raw-data archive, reconstructed launch commands, harness operation and validation protocol (§7) |
 | [docs/SETUP.md](docs/SETUP.md) | Freebase/Virtuoso, vLLM and harness installation from scratch |
-| [docs/RUNBOOK.md](docs/RUNBOOK.md) | running experiments, verification, eval, figures, validation protocol |
 | [MEASUREMENT_SPEC.md](MEASUREMENT_SPEC.md) | authoritative protocol: boundary, schema v1, taxonomy, missing-domain policy, trajectory accounting, host capability gate, analysis contract |
 
 ---
@@ -617,8 +561,46 @@ here are thin compatibility shims over these modules.
 
 ## Upstream Chain-of-Relations
 
-This repository is a **fork**. Upstream CoR is a knowledge-graph reasoning
-method; everything in the measurement layer is added here.
+This repository is a **fork** of
+[Chenhui7au/Chain-of-Relations](https://github.com/Chenhui7au/Chain-of-Relations)
+by Chenhui Liu, Jianpeng Zhou and Jiahai Wang. The fork contains the full upstream
+history (upstream tip `f925579`). Credit for the reasoning systems belongs to the
+upstream authors; please cite their paper (below) when using CoR.
+
+**From upstream (the system being measured):**
+
+- the Chain-of-Relations (CoR) method and the ToG, PoG, CoT and IO-prompt
+  implementations distributed with it (`chain_of_relations/methods/{cor,tog,pog,cot_prompt,io_prompt}/`);
+- the harness: `chain_of_relations/run.py`, `llm_api.py`, `graph.py`, the
+  Freebase and Wikidata backends (`kg_backend/`), shared tools (`tools/`) and
+  evaluation (`eval/`);
+- the benchmark question files (`datasets/{webqsp,cwq,grailqa,qald10_en}/*.json`),
+  `scripts/run_cor.sh`, `scripts/eval_cor.sh`, `imgs/cor_method.png` and the
+  upstream `tests/run_*.py` connectivity scripts (not carried into this release; they
+  need live services and are not part of the test suite).
+
+**Added in this fork (energy measurement study):**
+
+- the measurement instrument: `agent_energy_profiler/`, `measurement/` and
+  [MEASUREMENT_SPEC.md](MEASUREMENT_SPEC.md);
+- instrumentation of the upstream agents: `chain_of_relations/energy_events.py`
+  and `energy_taxonomy.py`, with semantic operation labels and run/question context
+  added at the CoR, ToG and PoG call sites, the LLM wrapper and the KG backend;
+- harness changes made for the measured runs: resume by question id, an
+  optional `stop` argument to the LLM wrapper, a relation-URI guard in the
+  Freebase backend, and canonical WebQSP scoring (`eval/webqsp_canonical.py`,
+  `datasets/webqsp/webqsp_official_gold.json`);
+- the relation-ranking interventions: `methods/pog_rank_score_stop/`,
+  `methods/cor_rank_compact/` and `methods/pog_rank_cache/` (an exploratory PoG
+  depth-cap variant that the paper does not use was removed from this release);
+- the analysis and its outputs: `measurement/c2_paper_analysis.py`,
+  `measurement/correctness_coverage_analysis.py`, the figure scripts, `results/`,
+  `scripts/run_experiments.sh` and the `scripts/build_*.py` helpers;
+- tests (`tests/test_*.py`) and documentation (`docs/`).
+
+The ToG and PoG used here are the versions distributed with CoR, not the original
+ToG and PoG repositories; see [docs/REPRODUCE.md](docs/REPRODUCE.md) §6.3 for how the
+CoR-distributed ToG differs from the original.
 
 *Chain-of-Relations: Faithful and Efficient LLM Reasoning over Knowledge Graphs
 via Relation-Centric Exploration* — accepted to Findings of ACL 2026.

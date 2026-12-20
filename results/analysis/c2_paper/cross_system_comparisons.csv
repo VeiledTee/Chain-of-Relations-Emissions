@@ -1,7 +1,7 @@
 dataset,comparison,n_paired,energy_ratio,energy_ratio_ci_low,energy_ratio_ci_high,f1_diff_pts,f1_diff_ci_low,f1_diff_ci_high,energy_resolved,f1_resolved,point_dominance,dominance_resolved_energy,dominance_resolved_f1
-webqsp,ToG/PoG,1639,2.65025,2.46692,2.83539,2.83815,1.15612,4.68702,True,True,mutually non-dominated,,
-webqsp,ToG/CoR,1639,1.86067,1.7397,1.99271,-13.2101,-15.4566,-10.8552,True,True,CoR dominates ToG,True,True
-webqsp,CoR/PoG,1639,1.42435,1.32851,1.52792,16.0482,13.6589,18.4189,True,True,mutually non-dominated,,
-cwq,ToG/PoG,3520,2.13492,2.02619,2.2528,-0.846546,-2.00339,0.353311,True,False,PoG dominates ToG,True,False
-cwq,ToG/CoR,3520,2.07366,1.97987,2.17517,-1.53868,-2.93623,-0.125931,True,True,CoR dominates ToG,True,True
-cwq,CoR/PoG,3520,1.02954,0.966936,1.09242,0.692131,-0.811996,2.21101,False,False,mutually non-dominated,,
+webqsp,ToG/PoG,1639,2.65025,2.47047,2.83814,2.83815,1.03745,4.64543,True,True,mutually non-dominated,,
+webqsp,ToG/CoR,1639,1.86067,1.7358,1.99271,-13.2101,-15.52,-10.9106,True,True,CoR dominates ToG,True,True
+webqsp,CoR/PoG,1639,1.42435,1.32917,1.52502,16.0482,13.6278,18.4788,True,True,mutually non-dominated,,
+cwq,ToG/PoG,3520,2.13492,2.02242,2.25379,-0.846546,-2.05495,0.34236,True,False,PoG dominates ToG,True,False
+cwq,ToG/CoR,3520,2.07366,1.98049,2.17137,-1.53868,-2.98752,-0.115277,True,True,CoR dominates ToG,True,True
+cwq,CoR/PoG,3520,1.02954,0.968666,1.09519,0.692131,-0.843585,2.23662,False,False,mutually non-dominated,,

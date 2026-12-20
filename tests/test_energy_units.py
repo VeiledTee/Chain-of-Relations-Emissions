@@ -55,10 +55,8 @@ class Defaults(unittest.TestCase):
 		self.assertEqual(visualize.display_energy_unit(), "Wh")
 
 	def test_figure_clis_default_to_wh(self):
-		import correctness_energy
-		import correctness_vs_energy
 		import make_comparable_figures
-		for module in (correctness_energy, correctness_vs_energy, make_comparable_figures):
+		for module in (make_comparable_figures,):
 			src = open(module.__file__, encoding="utf-8").read()
 			self.assertIn('"--energy-unit", default=v', src.replace("visualize.DEFAULT", "v.DEFAULT")
 			              .replace("default=v.DEFAULT_ENERGY_UNIT", "default=v"), module.__name__)
