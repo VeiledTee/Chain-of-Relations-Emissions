@@ -56,16 +56,8 @@ def prepare_dataset(dataset_name: str) -> Tuple[List[Dict[str, Any]], Dict[str, 
 			"gold_answer": "answer",
 			"topic_entity": "topic_entity",
 		}
-	elif dataset_name == "qald10_en":
-		dataset_path = str(PROJECT_ROOT / "datasets" / "qald10_en" / "qald10_en.json")
-		indicator = {
-			"question_id": "id",
-			"question": "question",
-			"gold_answer": "answer",
-			"topic_entity": "topic_entity",
-		}
 	else:
-		raise ValueError("dataset not found, choose from {cwq, webqsp, qald10_en}")
+		raise ValueError("dataset not found, choose from {cwq, webqsp}")
 
 	with open(dataset_path, "r", encoding="utf-8") as f:
 		datas = json.load(f)
@@ -345,7 +337,7 @@ def build_parser() -> argparse.ArgumentParser:
 		         "cor", "cor-rank-compact", "cot_prompt", "io_prompt"],
 		help="reasoning method",
 	)
-	parser.add_argument("--dataset", type=str, default="webqsp", choices=["cwq", "webqsp", "qald10_en"])
+	parser.add_argument("--dataset", type=str, default="webqsp", choices=["cwq", "webqsp"])
 	parser.add_argument("--kb", type=str, default="freebase", help="knowledge graph backend, e.g. freebase")
 	parser.add_argument("--run_size", type=int, default=-1, help="number of questions to process (-1 for all)")
 	parser.add_argument("--question_id", type=str, default="", help="run only the specified question id")

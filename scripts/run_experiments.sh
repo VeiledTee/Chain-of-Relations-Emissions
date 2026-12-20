@@ -15,7 +15,7 @@
 #
 # Configuration (environment variables, all with defaults):
 #   METHODS       space-separated paradigms to run        (default "cor tog pog")
-#   DATASET       webqsp | cwq | qald10_en                (default webqsp)
+#   DATASET       webqsp | cwq                            (default webqsp)
 #   RUN_SIZE      questions per paradigm, -1 = all        (default 1)
 #   DEPTH         max search depth                        (default 3)
 #   RELATION_WIDTH / ENTITY_WIDTH                         (default 3 / 3)

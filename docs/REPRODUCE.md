@@ -228,8 +228,12 @@ committed intervals exactly.
 
 The 24 raw directories in Section 1 (12 run directories plus 12 answer directories:
 31,080 files, 5,020,799,727 bytes uncompressed) exceed GitHub's per-file limit for
-repositories (largest file 258 MB), so they are published as compressed assets of the
-GitHub Release `c2-paper-v1.0`: https://github.com/VeiledTee/Chain-of-Relations-Emissions/releases/tag/c2-paper-v1.0.
+repositories (largest file 258 MB), so they are packaged as compressed assets for the
+GitHub Release `c2-paper-v1.0` (https://github.com/VeiledTee/Chain-of-Relations-Emissions/releases/tag/c2-paper-v1.0).
+**Status: built and verified, but withheld and not yet published.** The archives
+contain WebQSP and CWQ question and gold text and Freebase content, so they are held
+privately until the dataset owners' permission is obtained (`NOTICE.md`). Sections 4.1
+and 4.2 describe the release as it will be once published.
 `docs/archive_manifest.tsv` lists every archived file with its size in bytes and
 SHA-256, and `docs/release_assets.sha256` lists the SHA-256 of each release asset.
 
@@ -298,19 +302,19 @@ the frozen runs, byte-for-byte as hashed in the manifest.
   knowledge graph (for example in SPARQL queries and returned entities), not data about
   the authors.
 - **Dataset content:** the answer directories contain WebQSP and CWQ question text and
-  gold answers (`predict.jsonl`, per-question JSON), which the repository's `datasets/`
-  directory already redistributes. The dataset owners' redistribution terms should be
-  checked before release: no explicit licence statement was found for WebQuestionsSP
-  (Microsoft download page), and none from the authors of ComplexWebQuestions (only
-  third-party mirrors state Apache-2.0).
+  gold answers (`predict.jsonl`, per-question JSON); the repository's `datasets/`
+  directory holds the WebQSP and CWQ question files. No licence statement was found in
+  the original WebQuestionsSP distribution or on the ComplexWebQuestions pages (only
+  third-party mirrors state Apache-2.0), so redistribution is unconfirmed and the
+  archives are withheld (`NOTICE.md`).
 - **Knowledge graph:** entity names and identifiers come from Freebase (CC BY 2.5).
 - **Model outputs:** the LLM replies are outputs of `google/gemma-3-4b-it`. Under the
   Gemma Terms of Use, Google claims no rights in Outputs and Outputs are not Model
   Derivatives, but using them to train another model can make that model one.
   See https://ai.google.dev/gemma/terms.
-- **Repository licence:** no `LICENSE` file is present (only the profiler package
-  declares MIT in `pyproject.toml`), and the upstream Chain-of-Relations licence could
-  not be verified. A licence decision is outstanding.
+- **Repository licence:** `LICENSE` is MIT for this study's original contributions
+  only. The upstream Chain-of-Relations, ToG and PoG repositories carry no licence
+  file; see `NOTICE.md` for the full status and the outstanding permissions.
 
 Server logs: the full vLLM logs are not published (they contain host paths and process
 ids). Their sanitized extract is `docs/serving_provenance_extract.txt` (Section 1).

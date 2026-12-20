@@ -230,7 +230,7 @@ traversal (no topic entities, or CoR's post-DFS fallback).
 **KG instrumentation.** All three paradigms share one instrumented boundary,
 `kg_backend/freebase/db_func.py`, so KG events are emitted once per physical
 round trip and no agent adds a span of its own. The **Wikidata backend is not
-instrumented**: on `qald10_en` a run emits LLM and embedding events but no
+instrumented**: with the Wikidata backend (upstream `qald10_en`; not in this release) a run emits LLM and embedding events but no
 `kg:*` events at all, and that absence must be read as unmeasured, never as
 zero graph cost (`energy_taxonomy.WIKIDATA_KG_UNINSTRUMENTED`).
 

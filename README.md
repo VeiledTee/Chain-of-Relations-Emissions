@@ -24,12 +24,19 @@ energy measurement of agentic KGQA**.
 >   `results/figures/{c2_paper,correctness_coverage}/`), the measurement host's
 >   hardware report (`measurement/hardware_report.json`), and a SHA-256 manifest of
 >   the raw data (`docs/archive_manifest.tsv`).
-> - **Not in Git, but published:** the raw experimental data, about 5 GB uncompressed
->   (452 MB compressed). That is the per-event logs, power timelines and per-question
->   trajectories of the 12 runs. It is attached to the GitHub Release
->   [`c2-paper-v1.0`](https://github.com/VeiledTee/Chain-of-Relations-Emissions/releases/tag/c2-paper-v1.0) as 12 `.tar.gz` assets.
->   Download, extraction and checksum verification are in
->   [docs/REPRODUCE.md](docs/REPRODUCE.md) §4.2.
+> - **Not in Git, and not yet public:** the raw experimental data, about 5 GB
+>   uncompressed (452 MB compressed). That is the per-event logs, power timelines and
+>   per-question trajectories of the 12 runs. It contains benchmark question text and
+>   Freebase content, so its release is **withheld pending permission from the dataset
+>   owners** ([NOTICE.md](NOTICE.md)). The 12 release archives are built and verified;
+>   when released, download, extraction and checksum verification are as in
+>   [docs/REPRODUCE.md](docs/REPRODUCE.md) §4.2. Until then the analyses in
+>   [docs/REPRODUCE.md](docs/REPRODUCE.md) §3 can be re-run only by holders of the
+>   raw data; the tests and every committed output can be inspected from a clone.
+>
+> **Licence:** the MIT [LICENSE](LICENSE) covers only this study's original
+> contributions. Inherited code, benchmark data and Freebase content are under their
+> own terms, or none; see [NOTICE.md](NOTICE.md).
 >
 > **Reproducing the paper:** see [docs/REPRODUCE.md](docs/REPRODUCE.md). It covers
 > the 12 paper runs and their provenance, regenerating every reported number, table
@@ -64,8 +71,9 @@ operation is happening and are never inferred from prompt text; the canonical
 list is [`chain_of_relations/energy_taxonomy.py`](chain_of_relations/energy_taxonomy.py).
 
 **Datasets.** `webqsp` (1,639 test questions) and `cwq` over a self-hosted
-Freebase; `qald10_en` over Wikidata. **The Wikidata backend emits no KG events**,
-so on `qald10_en` graph energy is unmeasured, not zero.
+Freebase. The inherited Wikidata backend is not instrumented (it emits no KG
+events, so graph energy would be unmeasured, not zero), and no Wikidata dataset is
+included in this release.
 
 **What the profiler measures.** Per semantic operation: wall-clock window, GPU
 energy from the NVML cumulative counter, CPU-package and DRAM energy from RAPL
@@ -117,8 +125,7 @@ in `MODEL_NAME` must match the served id exactly. `--max-model-len 32768` is
 required; 8192 caused silent agentic degradation.
 
 **Knowledge graph** — Freebase in Virtuoso, reachable over SPARQL
-(the loaded dump is **3,124,791,155** triples in `<http://freebase.com>`), or
-Wikidata for `qald10_en`.
+(the loaded dump is **3,124,791,155** triples in `<http://freebase.com>`).
 Build instructions: [docs/SETUP.md](docs/SETUP.md).
 
 **GPU / NVML** — an NVIDIA GPU plus `nvidia-ml-py` (`pip install -e ".[gpu]"`)
@@ -311,7 +318,7 @@ python -m chain_of_relations.run --method cor --dataset webqsp --kb freebase --r
 
 | Want to change | Flag / variable |
 |---|---|
-| dataset | `--dataset webqsp \| cwq \| qald10_en` |
+| dataset | `--dataset webqsp \| cwq` |
 | number of questions | `--run_size N` (`-1` = the whole dataset) |
 | one specific question | `--question_id WebQTest-0` |
 | model | `export MODEL_NAME=...` (must match the served id) |
@@ -577,7 +584,7 @@ upstream authors; please cite their paper (below) when using CoR.
 - the harness: `chain_of_relations/run.py`, `llm_api.py`, `graph.py`, the
   Freebase and Wikidata backends (`kg_backend/`), shared tools (`tools/`) and
   evaluation (`eval/`);
-- the benchmark question files (`datasets/{webqsp,cwq,grailqa,qald10_en}/*.json`),
+- the benchmark question files (`datasets/{webqsp,cwq}/*.json`; the upstream GrailQA and QALD-10 files are not carried into this release),
   `scripts/run_cor.sh`, `scripts/eval_cor.sh`, `imgs/cor_method.png` and the
   upstream `tests/run_*.py` connectivity scripts (not carried into this release; they
   need live services and are not part of the test suite).
