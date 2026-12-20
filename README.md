@@ -24,19 +24,16 @@ energy measurement of agentic KGQA**.
 >   `results/figures/{c2_paper,correctness_coverage}/`), the measurement host's
 >   hardware report (`measurement/hardware_report.json`), and a SHA-256 manifest of
 >   the raw data (`docs/archive_manifest.tsv`).
-> - **Not in Git, and not yet public:** the raw experimental data, about 5 GB
->   uncompressed (452 MB compressed). That is the per-event logs, power timelines and
->   per-question trajectories of the 12 runs. It contains benchmark question text and
->   Freebase content, so its release is **withheld pending permission from the dataset
->   owners** ([NOTICE.md](NOTICE.md)). The 12 release archives are built and verified;
->   when released, download, extraction and checksum verification are as in
->   [docs/REPRODUCE.md](docs/REPRODUCE.md) §4.2. Until then the analyses in
->   [docs/REPRODUCE.md](docs/REPRODUCE.md) §3 can be re-run only by holders of the
->   raw data; the tests and every committed output can be inspected from a clone.
+> - **Not in Git, not yet public:** the raw experimental data (about 5 GB: per-event
+>   logs, power timelines and per-question trajectories of the 12 runs). It contains
+>   benchmark question text, so its release is withheld pending permission from the
+>   dataset owners. The analyses in [docs/REPRODUCE.md](docs/REPRODUCE.md) §3 can
+>   therefore be re-run only with the raw data; the tests and every committed output
+>   can be inspected from a clone. Packaging and verification steps for the eventual
+>   release are in [docs/REPRODUCE.md](docs/REPRODUCE.md) §4.
 >
-> **Licence:** the MIT [LICENSE](LICENSE) covers only this study's original
-> contributions. Inherited code, benchmark data and Freebase content are under their
-> own terms, or none; see [NOTICE.md](NOTICE.md).
+> **Licence:** MIT for the original contributions only; see [LICENSE](LICENSE) and
+> [NOTICE.md](NOTICE.md) for upstream code, datasets and their terms.
 >
 > **Reproducing the paper:** see [docs/REPRODUCE.md](docs/REPRODUCE.md). It covers
 > the 12 paper runs and their provenance, regenerating every reported number, table
