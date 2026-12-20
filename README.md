@@ -24,9 +24,12 @@ energy measurement of agentic KGQA**.
 >   `results/figures/{c2_paper,correctness_coverage}/`), the measurement host's
 >   hardware report (`measurement/hardware_report.json`), and a SHA-256 manifest of
 >   the raw data (`docs/archive_manifest.tsv`).
-> - **Not in Git:** the raw experimental data, about 5 GB. That is the per-event
->   logs, power timelines and per-question trajectories of the 12 runs. It is
->   awaiting external archiving; see [docs/REPRODUCE.md](docs/REPRODUCE.md) §4.
+> - **Not in Git, but published:** the raw experimental data, about 5 GB uncompressed
+>   (452 MB compressed). That is the per-event logs, power timelines and per-question
+>   trajectories of the 12 runs. It is attached to the GitHub Release
+>   [`c2-paper-v1.0`](https://github.com/VeiledTee/Chain-of-Relations-Emissions/releases/tag/c2-paper-v1.0) as 12 `.tar.gz` assets.
+>   Download, extraction and checksum verification are in
+>   [docs/REPRODUCE.md](docs/REPRODUCE.md) §4.2.
 >
 > **Reproducing the paper:** see [docs/REPRODUCE.md](docs/REPRODUCE.md). It covers
 > the 12 paper runs and their provenance, regenerating every reported number, table

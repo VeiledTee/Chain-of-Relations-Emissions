@@ -227,22 +227,93 @@ committed intervals exactly.
 ## 4. Raw-data archive
 
 The 24 raw directories in Section 1 (12 run directories plus 12 answer directories:
-31,080 files, 5,020,799,727 bytes uncompressed) exceed GitHub's file-size limit (largest file 258 MB) and are
-archived externally. `docs/archive_manifest.tsv` lists every archived file with its size
-in bytes and SHA-256. After extraction, verify with:
+31,080 files, 5,020,799,727 bytes uncompressed) exceed GitHub's per-file limit for
+repositories (largest file 258 MB), so they are published as compressed assets of the
+GitHub Release `c2-paper-v1.0`: https://github.com/VeiledTee/Chain-of-Relations-Emissions/releases/tag/c2-paper-v1.0.
+`docs/archive_manifest.tsv` lists every archived file with its size in bytes and
+SHA-256, and `docs/release_assets.sha256` lists the SHA-256 of each release asset.
+
+### 4.1 Release assets
+
+One `.tar.gz` per run (the run directory under `measurement/runs/` plus its answer
+directory under `results/`), 12 assets, 452 MB in total, each far below GitHub's
+2 GiB asset limit. Paths inside each archive are relative to the repository root.
+
+| Asset | Run | Directories | Files | Size (MiB) |
+|---|---|---|---|---|
+| `c2-raw-pog-webqsp.tar.gz` | PoG webqsp | `pog_webqsp_gemma4b_0905_0856` + `results/pog/webqsp/gemma-3-4b-it` | 1,649 | 10 |
+| `c2-raw-tog-webqsp.tar.gz` | ToG webqsp | `tog_webqsp_gemma4b_0905_0856` + `results/tog/webqsp/gemma-3-4b-it` | 1,649 | 21 |
+| `c2-raw-cor-webqsp.tar.gz` | CoR webqsp | `cor_webqsp_gemma4b_0905_0856` + `results/cor/webqsp/gemma-3-4b-it` | 1,649 | 18 |
+| `c2-raw-pog-cwq.tar.gz` | PoG cwq | `gemma4b_full_pog_cwq_0919_1646` + `results/pog/cwq/gemma-3-4b-it` | 3,530 | 50 |
+| `c2-raw-tog-cwq.tar.gz` | ToG cwq | `gemma4b_full_tog_cwq_0918_2049` + `results/tog/cwq/gemma-3-4b-it` | 3,530 | 71 |
+| `c2-raw-cor-cwq.tar.gz` | CoR cwq | `gemma4b_full_cor_cwq_0917_0031` + `results/cor/cwq/gemma-3-4b-it` | 3,530 | 56 |
+| `c2-raw-pog-rank-cache-webqsp.tar.gz` | PoG-Rank-Cache webqsp | `full_pog-rank-cache_webqsp` + `results/pog-rank-cache/webqsp` | 1,650 | 12 |
+| `c2-raw-pog-rank-cache-cwq.tar.gz` | PoG-Rank-Cache cwq | `full_pog-rank-cache_cwq` + `results/pog-rank-cache/cwq` | 3,531 | 51 |
+| `c2-raw-cor-rank-compact-webqsp.tar.gz` | CoR-Rank-Compact webqsp | `full_cor-rank-compact_webqsp` + `results/cor-rank-compact/webqsp` | 1,650 | 24 |
+| `c2-raw-cor-rank-compact-cwq.tar.gz` | CoR-Rank-Compact cwq | `full_cor-rank-compact_cwq` + `results/cor-rank-compact/cwq` | 3,531 | 78 |
+| `c2-raw-pog-rank-score-stop-webqsp.tar.gz` | PoG-Rank-Score-Stop webqsp | `full_pog-rank-score-stop_webqsp` + `results/pog-rank-score-stop/webqsp` | 1,650 | 11 |
+| `c2-raw-pog-rank-score-stop-cwq.tar.gz` | PoG-Rank-Score-Stop cwq | `full_pog-rank-score-stop_cwq` + `results/pog-rank-score-stop/cwq` | 3,531 | 49 |
+
+The release also carries `SHA256SUMS` (identical to `docs/release_assets.sha256`).
+
+### 4.2 Download, extract, verify
+
+Run from the root of a clone at the release commit:
 
 ```bash
+git clone https://github.com/VeiledTee/Chain-of-Relations-Emissions.git && cd Chain-of-Relations-Emissions
+git checkout c2-paper-v1.0
+
+# 1. Download (gh CLI; or fetch each asset from the release page with curl -LO)
+mkdir -p ../c2-release && gh release download c2-paper-v1.0 --dir ../c2-release \
+    --pattern 'c2-raw-*.tar.gz' --pattern SHA256SUMS
+
+# 2. Verify the downloads, and that the checksum list matches the one in the repository
+(cd ../c2-release && sha256sum -c SHA256SUMS) && diff ../c2-release/SHA256SUMS docs/release_assets.sha256
+
+# 3. Extract at the repository root (recreates measurement/runs/... and results/<method>/...)
+for f in ../c2-release/c2-raw-*.tar.gz; do tar -xzf "$f"; done
+
+# 4. Verify every extracted file against the manifest (expect no output and exit status 0)
 tail -n +2 docs/archive_manifest.tsv | awk -F'\t' '{print $3"  "$1}' | sha256sum -c --quiet
 ```
 
-**Publication requirement (open).** The archive location is **not yet published**.
-Until it is, a fresh clone can run the tests and read every committed output, but it
-cannot regenerate anything in Section 3: those commands read `measurement/runs/` and
-`results/<method>/...`, which are git-ignored. Before release, upload the 24
-directories together with `docs/serving_provenance_extract.txt`, to a persistent
-repository with a DOI, add its URL here and in `README.md`, and keep
-`docs/archive_manifest.tsv` as the integrity check. The manifest was verified against
-the working copy of the raw data on 2026-12-20 (all 31,080 files match).
+The extracted paths are git-ignored, so `git status` stays clean. Then follow
+Section 3 (set up the environment as in Section 5.1, step 1; no GPU or knowledge graph
+is needed).
+
+### 4.3 Contents, terms and privacy review
+
+Reviewed on 2026-12-20 before release. Nothing was modified: the archived files are
+the frozen runs, byte-for-byte as hashed in the manifest.
+
+- **Credentials:** a scan of all 31,080 files found no Hugging Face, OpenAI, AWS,
+  GitHub or Google keys, no bearer tokens and no password or secret assignments.
+- **Host details:** every event records the host name and GPU
+  (`hardware_id = The-First|NVIDIA GeForce RTX 4090`, also in the tracked
+  `measurement/hardware_report.json`), and 24 files (12 `run.log`, 6 `param.json`, 6
+  `run_provenance.json`) contain absolute paths under the Linux account's home
+  directory (`/home/penguins/...`). No other personal data was found.
+- **Email-like strings:** 14 files contain public email addresses from the Freebase
+  knowledge graph (for example in SPARQL queries and returned entities), not data about
+  the authors.
+- **Dataset content:** the answer directories contain WebQSP and CWQ question text and
+  gold answers (`predict.jsonl`, per-question JSON), which the repository's `datasets/`
+  directory already redistributes. The dataset owners' redistribution terms should be
+  checked before release: no explicit licence statement was found for WebQuestionsSP
+  (Microsoft download page), and none from the authors of ComplexWebQuestions (only
+  third-party mirrors state Apache-2.0).
+- **Knowledge graph:** entity names and identifiers come from Freebase (CC BY 2.5).
+- **Model outputs:** the LLM replies are outputs of `google/gemma-3-4b-it`. Under the
+  Gemma Terms of Use, Google claims no rights in Outputs and Outputs are not Model
+  Derivatives, but using them to train another model can make that model one.
+  See https://ai.google.dev/gemma/terms.
+- **Repository licence:** no `LICENSE` file is present (only the profiler package
+  declares MIT in `pyproject.toml`), and the upstream Chain-of-Relations licence could
+  not be verified. A licence decision is outstanding.
+
+Server logs: the full vLLM logs are not published (they contain host paths and process
+ids). Their sanitized extract is `docs/serving_provenance_extract.txt` (Section 1).
 
 Not archived (not used by the paper): smoke, dry-run and aborted runs
 (`smoke*`, `cwqdry_*`, `aborted_*`, `cor_webqsp_gemma4b_0905_085{4,5}`), the PoG
